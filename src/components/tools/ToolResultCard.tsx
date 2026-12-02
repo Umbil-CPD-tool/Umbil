@@ -16,6 +16,24 @@ const Icons = {
   Globe: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1 4-10z"></path></svg>,
 };
 
+const TOOL_WAIT_COPY: Record<string, string> = {
+  referral: "Drafting the referral",
+  digital_triage: "Drafting the triage reply",
+  safety_netting: "Writing safety-netting advice",
+  patient_friendly: "Writing the patient handout",
+  sbar: "Structuring the handover",
+  discharge_summary: "Drafting the discharge letter",
+};
+
+const WaitingLine = ({ label }: { label: string }) => (
+  <div className="loading-indicator" role="status">
+    {label}
+    <span>•</span>
+    <span>•</span>
+    <span>•</span>
+  </div>
+);
+
 const stripMarkdown = (md: string) => {
   if (!md) return "";
   return md
@@ -346,12 +364,7 @@ export const ToolResultCard = ({
         }}
       >
         {loading ? (
-          <div style={{ padding: "4px", display: "flex", flexDirection: "column", gap: "12px" }}>
-            <div className="skeleton-loader" style={{ height: "20px", width: "80%" }}></div>
-            <div className="skeleton-loader" style={{ height: "20px", width: "95%" }}></div>
-            <div className="skeleton-loader" style={{ height: "20px", width: "90%" }}></div>
-            <div className="skeleton-loader" style={{ height: "20px", width: "60%", marginTop: "12px" }}></div>
-          </div>
+          <WaitingLine label={TOOL_WAIT_COPY[toolId] ?? "Writing this up"} />
         ) : output ? (
           isEditing ? (
             <textarea
@@ -444,11 +457,7 @@ export const ToolResultCard = ({
                       Translated
                     </div>
                     {isTranslating ? (
-                      <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "16px" }}>
-                        <div className="skeleton-loader" style={{ height: "16px", width: "80%" }}></div>
-                        <div className="skeleton-loader" style={{ height: "16px", width: "95%" }}></div>
-                        <div className="skeleton-loader" style={{ height: "16px", width: "90%" }}></div>
-                      </div>
+                      <WaitingLine label="Translating" />
                     ) : (
                       <MarkdownContent content={translatedOutput} />
                     )}
