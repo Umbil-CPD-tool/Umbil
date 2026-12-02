@@ -2,9 +2,6 @@
 
 import { useState } from "react";
 import { CPDEntry } from "@/lib/store";
-import { pdf } from '@react-pdf/renderer';
-import { CpdPdfDocument } from "@/components/CpdPdfDocument";
-import JSZip from "jszip";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -233,7 +230,9 @@ export function useCpdExport() {
   const downloadSinglePDF = async (entry: CPDEntry) => {
     if (!entry.id) return;
     try {
-        const blob = await pdf(<CpdPdfDocument entry={entry} />).toBlob();
+        // Loaded on first use so the PDF library is not part of the learning log page itself.
+        const { renderCpdPdf } = await import("@/components/cpd/renderCpdPdf");
+        const blob = await renderCpdPdf(entry);
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -254,11 +253,15 @@ export function useCpdExport() {
     if (selectedIds.size === 0) return;
     setIsExporting(true);
     try {
+        const [{ default: JSZip }, { renderCpdPdf }] = await Promise.all([
+            import("jszip"),
+            import("@/components/cpd/renderCpdPdf"),
+        ]);
         const zip = new JSZip();
         const selectedEntries = allEntries.filter(e => e.id && selectedIds.has(e.id));
         
         for (const entry of selectedEntries) {
-            const blob = await pdf(<CpdPdfDocument entry={entry} />).toBlob();
+            const blob = await renderCpdPdf(entry);
             const dateStr = new Date(entry.timestamp).toISOString().split('T')[0];
             const titleSlug = slugify(entry.question || "Entry");
             

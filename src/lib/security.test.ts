@@ -63,20 +63,23 @@ describe("toAbsoluteHttpOrigin", () => {
 describe("getAppBaseUrl", () => {
   const keys = ["NEXT_PUBLIC_SITE_URL", "VERCEL_PROJECT_PRODUCTION_URL", "NODE_ENV"] as const;
 
+  // Next types NODE_ENV as read-only; the test still has to switch it.
+  const env = process.env as Record<string, string | undefined>;
+
   const withEnv = (overrides: Partial<Record<(typeof keys)[number], string | undefined>>, fn: () => void) => {
-    const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+    const previous = Object.fromEntries(keys.map((key) => [key, env[key]]));
     try {
       for (const key of keys) {
         const next = overrides[key];
-        if (next === undefined) delete process.env[key];
-        else process.env[key] = next;
+        if (next === undefined) delete env[key];
+        else env[key] = next;
       }
       fn();
     } finally {
       for (const key of keys) {
         const next = previous[key];
-        if (next === undefined) delete process.env[key];
-        else process.env[key] = next;
+        if (next === undefined) delete env[key];
+        else env[key] = next;
       }
     }
   };

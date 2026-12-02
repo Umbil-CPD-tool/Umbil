@@ -2,8 +2,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { MarkdownContent } from "@/components/MarkdownContent";
 import { CpdNudge } from "./HomeModals";
 import { ToolResultCard } from "@/components/tools/ToolResultCard";
 import { analyzeTriageInput } from "@/lib/digital-triage";
@@ -181,12 +180,7 @@ export const MessageBubble = ({
           />
         ) : isUmbil ? (
           <div className="markdown-content-wrapper">
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{ table: ({ ...props }) => <div className="table-scroll-wrapper"><table {...props} /></div> }}
-            >
-              {cleanMarkdown(entry.content)}
-            </ReactMarkdown>
+            <MarkdownContent content={cleanMarkdown(entry.content)} scrollableTables />
             {ENABLE_OFFICIAL_GUIDANCE && entry.guidance && entry.guidance.length > 0 && (
               <div className="official-guidance">
                 <div className="official-guidance-label">Related official guidance</div>
@@ -204,7 +198,7 @@ export const MessageBubble = ({
             )}
           </div>
         ) : (
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{cleanMarkdown(entry.content)}</ReactMarkdown>
+          <MarkdownContent content={cleanMarkdown(entry.content)} />
         )}
       </div>
 

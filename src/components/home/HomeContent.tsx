@@ -14,6 +14,7 @@ import { useCpdStreaks } from "@/hooks/useCpdStreaks";
 import {
   calendarDateKey,
   clearDailyNudges,
+  GUEST_QUESTION_LIMIT,
   emptyDailyNudge,
   getStreakCelebration,
   parseDailyNudgeState,
@@ -675,6 +676,17 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
     return "ok";
   };
 
+  const guestQuestionsBlocked = () => {
+    if (email || userLoading || typeof window === "undefined") return false;
+    const used = parseInt(localStorage.getItem("umbil_guest_usage_count") || "0", 10);
+    if (used >= GUEST_QUESTION_LIMIT) {
+      setShowGuestLimitModal(true);
+      return true;
+    }
+    localStorage.setItem("umbil_guest_usage_count", String(used + 1));
+    return false;
+  };
+
   const ask = async () => {
     if (!q.trim() || loading || isTourOpen) return;
     if (email && (await allowanceUsedUp("questions"))) {
@@ -683,15 +695,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
       return;
     }
     
-    // Check Guest Interaction Limit
-    if (!email && !userLoading) {
-      const guestUsage = parseInt(localStorage.getItem('umbil_guest_usage_count') || '0');
-      if (guestUsage >= 3) {
-        setShowGuestLimitModal(true);
-        return;
-      }
-      localStorage.setItem('umbil_guest_usage_count', (guestUsage + 1).toString());
-    }
+    if (guestQuestionsBlocked()) return;
 
     let currentCid = conversationId;
     if (!currentCid) { 
@@ -765,6 +769,10 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
   };
   
   const handleToolSelect = (id: ChatToolId) => {
+    if (!email && !userLoading) {
+      setShowGuestLimitModal(true);
+      return;
+    }
     if (email) {
       void allowanceUsedUp("tools").then((usedUp) => {
         if (!usedUp) {
@@ -776,15 +784,6 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
         setIsProModalOpen(true);
       });
       return;
-    }
-    // Check Guest Interaction Limit for Tools
-    if (!email && !userLoading) {
-      const guestUsage = parseInt(localStorage.getItem('umbil_guest_usage_count') || '0');
-      if (guestUsage >= 3) {
-        setShowGuestLimitModal(true);
-        return;
-      }
-      localStorage.setItem('umbil_guest_usage_count', (guestUsage + 1).toString());
     }
     setSelectedTool(id); 
     setIsToolsOpen(true);
@@ -820,6 +819,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
                        onShare={() => performShare(convoToShow, setToastMessage)}
                        onSmartCopy={(idx) => performSmartCopy(idx, setToastMessage)}
                        onDeepDive={(e, idx) => {
+                         if (guestQuestionsBlocked()) return;
                          void allowanceUsedUp("questions").then((usedUp) => {
                            if (usedUp) {
                              setProModalFeature("clinical questions");
@@ -830,6 +830,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
                          });
                        }}
                        onRegenerate={() => {
+                         if (guestQuestionsBlocked()) return;
                          void allowanceUsedUp("questions").then((usedUp) => {
                            if (usedUp) {
                              setProModalFeature("clinical questions");

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { supabaseService } from "@/lib/supabaseService";
 import { CORS_HEADERS, corsPreflight } from "@/lib/cors";
-import { readProNotice, settleComplimentaryAccess } from "@/lib/billing/complimentary";
+import { settleAccess } from "@/lib/billing/complimentary";
 import { hasUnlimitedAccess } from "@/lib/store/usage";
 import { bucketsFromRows } from "@/lib/usage/questionPool";
 import { CPD_USAGE_FEATURE, QUESTION_USAGE_FEATURES, TOOL_USAGE_FEATURE } from "@umbil/shared";
@@ -29,33 +29,33 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: CORS_HEADERS });
   }
 
-  await settleComplimentaryAccess(userId);
+  // Access settle already loads the profile fields we need for the unlimited flag.
+  const [settled, usageResult] = await Promise.all([
+    settleAccess(userId),
+    supabaseService
+      .from("usage_tracking")
+      .select("feature, usage_count, last_reset_date")
+      .eq("user_id", userId)
+      .in("feature", [...QUESTION_USAGE_FEATURES, TOOL_USAGE_FEATURE, CPD_USAGE_FEATURE]),
+  ]);
 
-  const { data: profile } = await supabaseService
-    .from("profiles")
-    .select("is_pro, subscription_status")
-    .eq("id", userId)
-    .maybeSingle();
-
-  const { data: rows } = await supabaseService
-    .from("usage_tracking")
-    .select("feature, usage_count, last_reset_date")
-    .eq("user_id", userId)
-    .in("feature", [...QUESTION_USAGE_FEATURES, TOOL_USAGE_FEATURE, CPD_USAGE_FEATURE]);
-
-  const notice = await readProNotice(userId);
-  const billed = profile?.subscription_status === "active" || profile?.subscription_status === "trialing";
-  const buckets = bucketsFromRows(rows ?? []);
+  const access = {
+    is_pro: settled.is_pro,
+    subscription_status: settled.subscription_status,
+  };
+  const billed =
+    settled.subscription_status === "active" || settled.subscription_status === "trialing";
+  const buckets = bucketsFromRows(usageResult.data ?? []);
 
   return NextResponse.json(
     {
-      unlimited: hasUnlimitedAccess(profile),
+      unlimited: hasUnlimitedAccess(access),
       ...buckets,
-      transition: notice && !billed
+      transition: settled.notice && !billed
         ? {
-            offer: notice.offer,
-            accessUntil: notice.access_until,
-            endsLabel: endsLabel(notice.access_until),
+            offer: settled.notice.offer,
+            accessUntil: settled.notice.access_until,
+            endsLabel: endsLabel(settled.notice.access_until),
           }
         : null,
     },

@@ -70,7 +70,7 @@ const StreakCalendar = ({ loggedDates, currentStreak, longestStreak, totalLogs, 
         } else {
             navigator.clipboard.writeText(shareText)
                 .then(() => setToastMessage("Streak details copied to clipboard!"))
-                .catch(err => setToastMessage("❌ Failed to copy text."));
+                .catch(() => setToastMessage("❌ Failed to copy text."));
         }
     };
 

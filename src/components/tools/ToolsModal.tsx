@@ -234,8 +234,6 @@ export default function ToolsModal({ isOpen, onClose, initialTool = 'referral' }
           });
     }
 
-    let fullText = "";
-
     try {
       const { data: { session } } = await supabase.auth.getSession();
 
@@ -272,7 +270,6 @@ export default function ToolsModal({ isOpen, onClose, initialTool = 'referral' }
         const { done, value } = await reader.read();
         if (done) break;
         const chunk = decoder.decode(value, { stream: true });
-        fullText += chunk;
         setTranslatedOutput((prev) => prev + chunk);
       }
       

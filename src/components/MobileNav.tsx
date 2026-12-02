@@ -180,6 +180,8 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
             <nav className="footer-links" aria-label="More from Umbil">
                 <ul>
                     <li>
+                        {/* Plain link on purpose: it loads the page in full, the same as the footer links beside it. */}
+                        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                         <a href="/blog" className="footer-link" onClick={handleBlogClick}>
                             Blog
                             {showBlogNew && <span className="footer-new-pill">New</span>}

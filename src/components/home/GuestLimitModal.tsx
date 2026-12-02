@@ -2,6 +2,7 @@
 "use client";
 
 import { Lock, UserPlus, X } from "lucide-react";
+import { FREE_CPD_LIMIT, FREE_QUESTION_LIMIT, FREE_TOOL_LIMIT, GUEST_QUESTION_LIMIT } from "@umbil/shared";
 import { StudentProNote } from "@/components/StudentProNote";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -47,7 +48,7 @@ export default function GuestLimitModal({ isOpen, onClose }: GuestLimitModalProp
           </h3>
           
           <p className="text-[var(--umbil-muted)] mb-3 leading-relaxed">
-            You have reached the free exploration limit. Please sign in or create an account to continue using Umbil, access specialized tools, and save your clinical learning.
+            Visitors can ask {GUEST_QUESTION_LIMIT} questions. A free account includes {FREE_QUESTION_LIMIT} questions, {FREE_TOOL_LIMIT} clinical tool, and {FREE_CPD_LIMIT} learning log each month.
           </p>
           <StudentProNote signedIn={false} onNavigate={onClose} />
 

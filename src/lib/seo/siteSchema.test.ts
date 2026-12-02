@@ -17,9 +17,9 @@ describe("site structured data", () => {
     assert.equal(person.jobTitle, "Chief Technology Officer");
     assert.deepEqual(person.sameAs, ["https://www.linkedin.com/in/angel-lian/"]);
     assert.equal(person.worksFor["@id"], organization["@id"]);
-    assert.equal(organization.employee["@id"], person["@id"]);
+    assert.equal(organization.employee?.["@id"], person["@id"]);
     assert.equal(organization.legalName, "Mastering Medicine Ltd");
-    assert.equal(software.creator["@id"], person["@id"]);
+    assert.equal(software.creator?.["@id"], person["@id"]);
     assert.equal(serializeJsonLd({ note: "<script>" }).includes("<"), false);
   });
 });

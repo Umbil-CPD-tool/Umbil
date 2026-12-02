@@ -66,7 +66,7 @@ export default function CaptureLearningPage() {
 
   // Toggle logic for tags (both GMC and suggested)
   const toggleTag = (tagToToggle: string) => {
-    let tagList = tags.split(",").map((t) => t.trim()).filter(Boolean);
+    const tagList = tags.split(",").map((t) => t.trim()).filter(Boolean);
 
     // Case-insensitive check to avoid duplicates like "Cardiology" and "cardiology"
     const existingIndex = tagList.findIndex(t => t.toLowerCase() === tagToToggle.toLowerCase());

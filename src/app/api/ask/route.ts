@@ -16,12 +16,16 @@ import { classifyAskIntent } from "@/lib/askIntentLlm";
 import { recordConversionEvent } from "@/lib/analytics/recordConversionEvent";
 import { channelFromHeader } from "@/lib/analytics/conversionFunnel";
 import { ensureStudentPro } from "@/lib/studentPro";
-import { settleComplimentaryAccess } from "@/lib/billing/complimentary";
+import {
+  expireComplimentaryIfNeeded,
+  noticeFromRow,
+} from "@/lib/billing/complimentary";
 import { trackPooledQuestions } from "@/lib/usage/questionPool";
 import { CHAT_TOOL_IDS, type ChatToolId } from "@/lib/tools/types";
 import { CORS_HEADERS, corsPreflight, withCors } from "@/lib/cors";
 import {
   FREE_QUESTION_LIMIT,
+  GUEST_QUESTION_LIMIT,
   QUESTION_USAGE_FEATURE,
   STUDENT_PRO_OFFER,
 } from "@umbil/shared";
@@ -67,19 +71,31 @@ const EMPTY_PROFILE: TrustedProfile = {
 };
 
 const loadTrustedProfile = async (userId: string): Promise<TrustedProfile> => {
-  await settleComplimentaryAccess(userId);
-  const { data } = await supabaseService
-    .from("profiles")
-    .select("full_name, grade, specialty, nation, workplace_setting, custom_instructions, email, is_pro, subscription_status")
-    .eq("id", userId)
-    .maybeSingle();
+  // Profile fields and the complimentary notice travel together so the first
+  // model token is not waiting on a second round trip.
+  const [{ data }, { data: noticeRow, error: noticeError }] = await Promise.all([
+    supabaseService
+      .from("profiles")
+      .select(
+        "full_name, grade, specialty, nation, workplace_setting, custom_instructions, email, is_pro, is_admin, subscription_status"
+      )
+      .eq("id", userId)
+      .maybeSingle(),
+    supabaseService
+      .from("pro_access_notices")
+      .select("offer, access_until")
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
 
   if (!data) {
     const granted = await ensureStudentPro(userId, null, false);
     return granted ? { ...EMPTY_PROFILE, is_pro: true, found: true } : EMPTY_PROFILE;
   }
 
-  const isPro = await ensureStudentPro(userId, data.email, data.is_pro === true);
+  const notice = noticeFromRow(data.email, noticeRow, noticeError);
+  const settledPro = await expireComplimentaryIfNeeded(userId, data, notice);
+  const isPro = await ensureStudentPro(userId, data.email, settledPro);
 
   return {
     full_name: data.full_name ?? null,
@@ -252,19 +268,19 @@ export async function POST(req: NextRequest) {
     ]);
 
     if (!userId) {
-      if (!checkRateLimit(`guest:${clientIp(req)}`)) {
+      if (!checkRateLimit(`guest:${clientIp(req)}`, GUEST_QUESTION_LIMIT, 30 * 24 * 60 * 60 * 1000)) {
         await recordConversionEvent({
           userId: null,
           eventType: "limit_reached",
           surface: "question",
-          feature: "guest_hourly",
+          feature: "guest_questions",
           source: "ask",
           channel: channelFromHeader(req.headers.get("x-umbil-channel")),
-          limit: 10,
-          period: "hourly",
+          limit: GUEST_QUESTION_LIMIT,
+          period: "monthly",
         });
         return NextResponse.json(
-          { error: `You've reached the free limit of 10 queries per hour. Please create a free account to continue using Umbil. ${STUDENT_PRO_OFFER}` },
+          { error: `You've used the ${GUEST_QUESTION_LIMIT} free questions for visitors. Create a free account for ${FREE_QUESTION_LIMIT} questions a month. ${STUDENT_PRO_OFFER}` },
           { status: 429, headers: CORS_HEADERS }
         );
       }

@@ -1,4 +1,4 @@
-import { MSF_QUESTIONS, MsfDomain } from './msf-questions';
+import { MSF_QUESTIONS } from './msf-questions';
 
 export interface MsfAnalyticsResult {
   stats: {

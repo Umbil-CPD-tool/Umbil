@@ -1,14 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams, useSearchParams, useRouter } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { PSQ_QUESTIONS, PSQ_INTRO, PSQ_SCALE } from '@/lib/psq-questions';
 import { Check, ChevronRight, AlertCircle, ShieldCheck, RefreshCw } from 'lucide-react';
 
 export default function PublicSurveyPage() {
   const params = useParams();
   const searchParams = useSearchParams();
-  const router = useRouter();
   const id = params?.id as string;
   const isKiosk = searchParams.get('kiosk') === 'true';
 

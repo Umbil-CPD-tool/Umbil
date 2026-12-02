@@ -2,8 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { MarkdownContent } from "@/components/MarkdownContent";
 import type { ChatToolId } from "@/lib/tools/types";
 import type { TriageAnalysis } from "@/lib/digital-triage";
 import { escapeHtml } from "@/lib/security";
@@ -417,7 +416,7 @@ export const ToolResultCard = ({
                       English
                     </div>
                   )}
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{output}</ReactMarkdown>
+                  <MarkdownContent content={output} />
                 </div>
 
                 {(translatedOutput || isTranslating) && (
@@ -451,7 +450,7 @@ export const ToolResultCard = ({
                         <div className="skeleton-loader" style={{ height: "16px", width: "90%" }}></div>
                       </div>
                     ) : (
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{translatedOutput}</ReactMarkdown>
+                      <MarkdownContent content={translatedOutput} />
                     )}
                   </div>
                 )}

@@ -32,7 +32,7 @@ export function PostForm({ action, initialPost, mode }: AdminPostFormProps) {
     initialPost?.publish_date ? initialPost.publish_date.slice(0, 16) : ""
   );
   const [tags, setTags] = useState((initialPost?.tags ?? []).join(", "));
-  const [coverImageUrl, setCoverImageUrl] = useState(initialPost?.cover_image_url ?? "");
+  const [coverImageUrl] = useState(initialPost?.cover_image_url ?? "");
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
   const [slugTouched, setSlugTouched] = useState(mode === "edit");
 

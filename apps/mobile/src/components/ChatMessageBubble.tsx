@@ -5,7 +5,7 @@ import {
   WORKFLOW_TOOLS,
 } from "@umbil/shared";
 import * as Clipboard from "expo-clipboard";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Linking,
@@ -17,9 +17,9 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Markdown from "react-native-markdown-display";
 
 import { CpdNudge } from "@/components/CpdNudge";
+import { MarkdownBody } from "@/components/MarkdownBody";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { reportContent, streamTool } from "@/lib/api";
 import { analyzeTriageInput, type TriageAnalysis } from "@/lib/digitalTriage";
@@ -29,6 +29,8 @@ import type { ChatMessage } from "@/lib/stream";
 import { useTheme } from "@/providers/ThemeProvider";
 import { radii, spacing, type ColorPalette } from "@/theme/colors";
 import { fonts } from "@/theme/typography";
+
+// Markdown styles live in MarkdownBody so unchanged bubbles skip the parse while one answer streams.
 
 const TOOL_WAIT_COPY: Record<string, string[]> = {
   referral: [
@@ -93,7 +95,7 @@ type Props = {
   onNudgeCapture?: () => void;
 };
 
-export const ChatMessageBubble = ({
+export const ChatMessageBubble = memo(({
   message,
   streaming,
   onCaptureLearning,
@@ -117,10 +119,6 @@ export const ChatMessageBubble = ({
   const [printing, setPrinting] = useState(false);
   const [waitIndex, setWaitIndex] = useState(0);
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
-  const markdownStyles = useMemo(
-    () => makeMarkdownStyles(colors),
-    [colors]
-  );
 
   const isUser = message.role === "user";
   const isToolCall = message.role === "assistant" && !!message.toolId;
@@ -386,9 +384,7 @@ export const ChatMessageBubble = ({
                 {translatedOutput || isTranslating ? (
                   <Text style={styles.paneLabel}>English</Text>
                 ) : null}
-                <Markdown style={markdownStyles} mergeStyle>
-                  {editedContent}
-                </Markdown>
+                <MarkdownBody>{editedContent}</MarkdownBody>
               </View>
 
               {isTranslating || translatedOutput ? (
@@ -399,9 +395,7 @@ export const ChatMessageBubble = ({
                   {isTranslating && !translatedOutput ? (
                     <ThinkingIndicator message="Translating…" />
                   ) : (
-                    <Markdown style={markdownStyles} mergeStyle>
-                      {translatedOutput}
-                    </Markdown>
+                    <MarkdownBody>{translatedOutput}</MarkdownBody>
                   )}
                 </View>
               ) : null}
@@ -410,9 +404,7 @@ export const ChatMessageBubble = ({
         </View>
       ) : (
         <View>
-          <Markdown style={markdownStyles} mergeStyle>
-            {message.content || (streaming ? "…" : "")}
-          </Markdown>
+          <MarkdownBody>{message.content || (streaming ? "…" : "")}</MarkdownBody>
           {ENABLE_OFFICIAL_GUIDANCE && message.guidance && message.guidance.length > 0 ? (
             <View style={styles.guidanceBox}>
               <Text style={styles.guidanceLabel}>Related official guidance</Text>
@@ -602,71 +594,9 @@ export const ChatMessageBubble = ({
       ) : null}
     </View>
   );
-};
+});
 
-const makeMarkdownStyles = (colors: ColorPalette) =>
-  StyleSheet.create({
-    body: {
-      fontFamily: fonts.regular,
-      fontSize: 15,
-      lineHeight: 24,
-      color: colors.text,
-    },
-    strong: { fontFamily: fonts.bold },
-    em: { fontStyle: "italic" },
-    heading1: {
-      fontFamily: fonts.bold,
-      fontSize: 20,
-      marginTop: 12,
-      marginBottom: 4,
-      color: colors.text,
-    },
-    heading2: {
-      fontFamily: fonts.bold,
-      fontSize: 18,
-      marginTop: 12,
-      marginBottom: 4,
-      color: colors.text,
-    },
-    heading3: {
-      fontFamily: fonts.semiBold,
-      fontSize: 16,
-      marginTop: 8,
-      marginBottom: 4,
-      color: colors.text,
-    },
-    paragraph: { marginTop: 0, marginBottom: 12 },
-    bullet_list: { marginVertical: 8 },
-    ordered_list: { marginVertical: 8 },
-    list_item: { marginVertical: 4 },
-    code_inline: {
-      fontFamily: fonts.medium,
-      backgroundColor: colors.hoverBg,
-      paddingHorizontal: 4,
-      borderRadius: 4,
-    },
-    fence: {
-      fontFamily: fonts.regular,
-      backgroundColor: colors.hoverBg,
-      padding: 10,
-      borderRadius: radii.sm,
-      marginVertical: 6,
-    },
-    link: { color: colors.primary },
-    table: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      marginVertical: 8,
-      borderRadius: 8,
-    },
-    th: {
-      fontFamily: fonts.semiBold,
-      padding: 10,
-      backgroundColor: colors.hoverBg,
-    },
-    td: { fontFamily: fonts.regular, padding: 10, fontSize: 14 },
-    tr: { borderBottomWidth: 1, borderColor: colors.border },
-  });
+ChatMessageBubble.displayName = "ChatMessageBubble";
 
 const makeStyles = (colors: ColorPalette, isDark: boolean) =>
   StyleSheet.create({
