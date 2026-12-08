@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { motion } from "framer-motion";
 import { 
   FileText, 
@@ -15,7 +14,6 @@ import {
   Lock,
   ArrowRight,
   Mail,
-  Twitter,
   Linkedin,
   Instagram,
   Facebook

@@ -151,24 +151,19 @@ function CPDInner() {
 
         {/* Bulk Actions Bar */}
         {selectedIds.size > 0 && (
-            <div style={{ 
-                position: 'fixed', bottom: 20, left: '50%', transform: 'translateX(-50%)', 
-                backgroundColor: '#1e293b', color: 'white', padding: '12px 24px', 
-                borderRadius: '50px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-                display: 'flex', gap: '16px', alignItems: 'center', zIndex: 100 
-            }}>
-                <span style={{ fontWeight: 600 }}>{selectedIds.size} selected</span>
-                <button 
-                    onClick={() => downloadSelectedZip(entries, selectedIds)} 
+            <div className={cpdStyles.selectionBar}>
+                <span className={cpdStyles.selectionCount}>{selectedIds.size} selected</span>
+                <button
+                    onClick={() => downloadSelectedZip(entries, selectedIds)}
                     disabled={isExporting}
-                    className="btn"
-                    style={{ backgroundColor: '#0e7490', color: 'white', border: 'none', padding: '6px 16px', fontSize: '0.9rem' }}
+                    className={`btn ${cpdStyles.selectionDownload}`}
                 >
                     {isExporting ? 'Bundling...' : 'Download Selected (Zip)'}
                 </button>
-                <button 
+                <button
                     onClick={() => setSelectedIds(new Set())}
-                    style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '1.2rem' }}
+                    className={cpdStyles.selectionClear}
+                    aria-label="Clear selection"
                 >
                     &times;
                 </button>
@@ -184,7 +179,7 @@ function CPDInner() {
                     onChange={toggleSelectAllPage}
                     style={{ width: 16, height: 16, cursor: 'pointer' }}
                  />
-                 <span style={{ fontSize: '0.9rem', color: '#64748b' }}>Select all on page</span>
+                 <span style={{ fontSize: '0.9rem', color: 'var(--umbil-text)' }}>Select all on page</span>
             </div>
         )}
 
@@ -195,7 +190,7 @@ function CPDInner() {
              const isSelected = e.id ? selectedIds.has(e.id) : false;
              
              return (
-              <div key={e.id || idx} className={cpdStyles.cpdCard} style={isSelected ? { border: '1px solid #0e7490', backgroundColor: '#ecfeff' } : {}}>
+              <div key={e.id || idx} className={isSelected ? `${cpdStyles.cpdCard} ${cpdStyles.cpdCardSelected}` : cpdStyles.cpdCard}>
                 <div className={cpdStyles.card__body}>
                   <div style={{ marginBottom: 16, borderBottom: '1px solid var(--umbil-divider)', paddingBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                     <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
@@ -235,8 +230,7 @@ function CPDInner() {
                         <div style={{ display: 'flex', gap: '8px' }}>
                             <button 
                                 title="Export as PDF" 
-                                className={cpdStyles.btnDelete} 
-                                style={{ color: '#0e7490', borderColor: '#cffafe', backgroundColor: '#ecfeff' }}
+                                className={`${cpdStyles.btnDelete} ${cpdStyles.pdfButton}`}
                                 onClick={() => downloadSinglePDF(e)}
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>

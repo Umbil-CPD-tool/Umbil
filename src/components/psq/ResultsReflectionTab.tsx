@@ -157,7 +157,7 @@ export default function ResultsReflectionTab({ survey, analytics, responses, req
               console.error(error);
           }
 
-      } catch (e) {
+      } catch {
           setPackText("Unable to generate automatic appraisal summary at this time. Please review the detailed metrics below.");
       } finally {
           setIsGeneratingPack(false);

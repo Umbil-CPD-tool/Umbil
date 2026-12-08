@@ -10,7 +10,7 @@ import { CORS_HEADERS, corsPreflight, withCors } from "@/lib/cors";
 import { appraisalPackSystemInstructions } from "@/lib/appraisalAi";
 import { STUDENT_PRO_OFFER } from "@umbil/shared";
 import { ensureStudentPro } from "@/lib/studentPro";
-import { settleComplimentaryAccess } from "@/lib/billing/complimentary";
+import { settleAccess } from "@/lib/billing/complimentary";
 
 // ---------- Config ----------
 const API_KEY = process.env.TOGETHER_API_KEY!;
@@ -59,15 +59,10 @@ export async function POST(req: NextRequest) {
        return NextResponse.json({ error: "Authentication required to generate reflection." }, { status: 403, headers: CORS_HEADERS });
     }
 
-    await settleComplimentaryAccess(userId);
-    const { data: userProfile } = await supabaseService
-      .from("profiles")
-      .select("is_pro, subscription_status, email")
-      .eq("id", userId)
-      .maybeSingle();
+    const settled = await settleAccess(userId);
     const access = {
-      is_pro: await ensureStudentPro(userId, userProfile?.email, userProfile?.is_pro === true),
-      subscription_status: userProfile?.subscription_status ?? null,
+      is_pro: await ensureStudentPro(userId, settled.email, settled.is_pro),
+      subscription_status: settled.subscription_status,
     };
 
     const body = await req.json();

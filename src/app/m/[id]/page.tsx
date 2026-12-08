@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { MSF_QUESTIONS, MSF_ROLES } from '@/lib/msf-questions';
 import { Check, ChevronRight, AlertCircle, ShieldCheck } from 'lucide-react';
 

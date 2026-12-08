@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { StyleSheet } from "react-native";
 import Markdown from "react-native-markdown-display";
 
@@ -10,7 +10,12 @@ type Props = {
   children: string;
 };
 
-export const MarkdownBody = ({ children }: Props) => {
+/**
+ * Parsing markdown is the expensive part of a chat bubble. While an answer streams,
+ * the whole thread re-renders many times a second, so memo lets every bubble whose
+ * text has not changed skip the parse — same idea as the website MarkdownContent.
+ */
+export const MarkdownBody = memo(({ children }: Props) => {
   const { colors } = useTheme();
   const markdownStyles = useMemo(() => makeMarkdownStyles(colors), [colors]);
 
@@ -19,7 +24,9 @@ export const MarkdownBody = ({ children }: Props) => {
       {children}
     </Markdown>
   );
-};
+});
+
+MarkdownBody.displayName = "MarkdownBody";
 
 const makeMarkdownStyles = (colors: ColorPalette) =>
   StyleSheet.create({

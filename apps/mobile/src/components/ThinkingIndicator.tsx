@@ -4,31 +4,32 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "@/providers/ThemeProvider";
 import { fonts } from "@/theme/typography";
 
-/** Matches website `.loading-indicator`: rotating status copy + three pulsing dots. */
+/** Matches website `.loading-indicator`: status copy + three bouncing dots. */
 export const ThinkingIndicator = ({ message }: { message: string }) => {
   const { colors } = useTheme();
-  const a = useRef(new Animated.Value(0.2)).current;
-  const b = useRef(new Animated.Value(0.2)).current;
-  const c = useRef(new Animated.Value(0.2)).current;
+  const a = useRef(new Animated.Value(0)).current;
+  const b = useRef(new Animated.Value(0)).current;
+  const c = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const dots = [a, b, c];
     const loops = dots.map((dot, i) =>
       Animated.loop(
         Animated.sequence([
-          Animated.delay(i * 200),
+          Animated.delay(i * 140),
           Animated.timing(dot, {
-            toValue: 1,
-            duration: 400,
-            easing: Easing.inOut(Easing.ease),
+            toValue: -5,
+            duration: 280,
+            easing: Easing.out(Easing.quad),
             useNativeDriver: true,
           }),
           Animated.timing(dot, {
-            toValue: 0.2,
-            duration: 400,
-            easing: Easing.inOut(Easing.ease),
+            toValue: 0,
+            duration: 280,
+            easing: Easing.in(Easing.quad),
             useNativeDriver: true,
           }),
+          Animated.delay(350),
         ])
       )
     );
@@ -39,10 +40,10 @@ export const ThinkingIndicator = ({ message }: { message: string }) => {
   return (
     <View style={styles.row}>
       <Text style={[styles.text, { color: colors.textMuted }]}>{message}</Text>
-      {[a, b, c].map((opacity, i) => (
+      {[a, b, c].map((lift, i) => (
         <Animated.Text
           key={i}
-          style={[styles.dot, { color: colors.textMuted, opacity }]}
+          style={[styles.dot, { color: colors.primary, transform: [{ translateY: lift }] }]}
         >
           •
         </Animated.Text>

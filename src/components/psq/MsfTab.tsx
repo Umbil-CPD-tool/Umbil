@@ -3,7 +3,7 @@
 import { useEffect, useState, useImperativeHandle } from 'react';
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
-import { Plus, Check, MessageSquare, Trash2, X, Lock, FileText } from 'lucide-react';
+import { Check, MessageSquare, Trash2, X, Lock } from 'lucide-react';
 import { useUserEmail } from "@/hooks/useUserEmail";
 import styles from './psq.module.css';
 

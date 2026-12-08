@@ -2,6 +2,9 @@ export const FREE_QUESTION_LIMIT = 10;
 export const FREE_TOOL_LIMIT = 1;
 export const FREE_CPD_LIMIT = 1;
 
+/** Visitors get fewer questions than a signed-in free account, and no tools or learning logs. */
+export const GUEST_QUESTION_LIMIT = 3;
+
 export const PRO_TRIAL_DAYS = 7;
 export const STUDENT_MONTHLY_GBP = "£4.99";
 export const PRO_MONTHLY_GBP = "£14.99";

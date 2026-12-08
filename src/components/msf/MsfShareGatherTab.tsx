@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Copy, Mail, Plus, Trash2, CheckCircle2, Lock, Check, ExternalLink, Send } from 'lucide-react';
+import { Copy, Plus, Trash2, CheckCircle2, Lock, Check, ExternalLink, Send } from 'lucide-react';
 import { MSF_QUESTIONS } from '@/lib/msf-questions';
 import { MsfAnalyticsResult } from '@/lib/msf-analytics';
 

@@ -17,7 +17,7 @@ import { checkAndTrackUsage } from "@/lib/store";
 import { recordConversionEvent } from "@/lib/analytics/recordConversionEvent";
 import { channelFromHeader } from "@/lib/analytics/conversionFunnel";
 import { ensureStudentPro } from "@/lib/studentPro";
-import { settleComplimentaryAccess } from "@/lib/billing/complimentary";
+import { settleAccess } from "@/lib/billing/complimentary";
 import { FREE_TOOL_LIMIT, TOOL_USAGE_FEATURE } from "@umbil/shared";
 import { supabase } from "@/lib/supabase";
 import { supabaseService } from "@/lib/supabaseService"; 
@@ -110,8 +110,18 @@ export async function POST(req: NextRequest) {
   if (!API_KEY) return NextResponse.json({ error: "API Key missing" }, { status: 500, headers: CORS_HEADERS });
 
   try {
-    // 1. EXTRACT USER & ENFORCE TOOL LIMITS
-    const userId = await getUserId(req);
+    // Auth and body travel together — neither waits on the other before work starts.
+    const [userId, body] = await Promise.all([
+      getUserId(req),
+      req.json() as Promise<{
+        toolType?: string;
+        input?: string;
+        signerName?: string;
+        signerRole?: string;
+        referralMode?: ReferralMode;
+        targetLanguage?: string;
+      }>,
+    ]);
 
     if (!userId) {
        await recordConversionEvent({
@@ -127,16 +137,17 @@ export async function POST(req: NextRequest) {
        return NextResponse.json({ error: "LIMIT_REACHED" }, { status: 403, headers: CORS_HEADERS });
     }
 
-    await settleComplimentaryAccess(userId);
-    const { data: userProfile } = await supabaseService
-      .from("profiles")
-      .select("is_pro, subscription_status, email")
-      .eq("id", userId)
-      .maybeSingle();
+    const { toolType, input, signerName, signerRole, referralMode, targetLanguage } = body;
+    const config = TOOLS[toolType as ToolId];
 
+    if (!input || !config) {
+      return NextResponse.json({ error: `Invalid input or tool type: ${toolType}` }, { status: 400, headers: CORS_HEADERS });
+    }
+
+    const settled = await settleAccess(userId);
     const access = {
-      is_pro: await ensureStudentPro(userId, userProfile?.email, userProfile?.is_pro === true),
-      subscription_status: userProfile?.subscription_status ?? null,
+      is_pro: await ensureStudentPro(userId, settled.email, settled.is_pro),
+      subscription_status: settled.subscription_status,
     };
 
     if (!access.is_pro) {
@@ -154,14 +165,6 @@ export async function POST(req: NextRequest) {
          });
          return NextResponse.json({ error: "LIMIT_REACHED" }, { status: 403, headers: CORS_HEADERS });
       }
-    }
-
-    // 2. PROCEED WITH TOOL GENERATION
-    const { toolType, input, signerName, signerRole, referralMode, targetLanguage } = await req.json();
-    const config = TOOLS[toolType as ToolId];
-    
-    if (!input || !config) {
-      return NextResponse.json({ error: `Invalid input or tool type: ${toolType}` }, { status: 400, headers: CORS_HEADERS });
     }
 
     // Determine Model based on toolType categories

@@ -3,13 +3,23 @@
 // so ordinary clinical lookups do not pay an extra model hop.
 
 import { generateText } from "ai";
+import { createOpenAI } from "@ai-sdk/openai";
 import { createTogetherAI } from "@ai-sdk/togetherai";
 import { CHAT_TOOL_IDS } from "@/lib/tools/types";
 import { type AskIntent } from "@/lib/askIntent";
 
 const API_KEY = process.env.TOGETHER_API_KEY;
 const together = API_KEY ? createTogetherAI({ apiKey: API_KEY }) : null;
-const CLASSIFY_MODEL = process.env.INTENT_MODEL || "openai/gpt-oss-120b";
+const openai = process.env.OPENAI_API_KEY
+  ? createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
+
+// Prefer a small OpenAI classifier when the key is already present for Ask —
+// gpt-oss-120b is fine for answers but slow for a 40-token routing hop.
+// Set INTENT_PROVIDER=together to force the previous path.
+const INTENT_PROVIDER = (process.env.INTENT_PROVIDER || "openai").toLowerCase();
+const TOGETHER_CLASSIFY_MODEL = process.env.INTENT_MODEL || "openai/gpt-oss-120b";
+const OPENAI_CLASSIFY_MODEL = process.env.INTENT_OPENAI_MODEL || "gpt-4.1-mini";
 
 const VALID = new Set<AskIntent>([...CHAT_TOOL_IDS, "standard", "capture_learning"]);
 
@@ -38,11 +48,20 @@ const readIntent = (text: string): AskIntent => {
 };
 
 export const classifyAskIntent = async (userMessage: string): Promise<AskIntent> => {
-  if (!together || !userMessage.trim()) return "standard";
+  if (!userMessage.trim()) return "standard";
+
+  const useOpenAI = INTENT_PROVIDER !== "together" && Boolean(openai);
+  const model = useOpenAI
+    ? openai!(OPENAI_CLASSIFY_MODEL)
+    : together
+      ? together(TOGETHER_CLASSIFY_MODEL)
+      : null;
+
+  if (!model) return "standard";
 
   try {
     const { text } = await generateText({
-      model: together(CLASSIFY_MODEL),
+      model,
       messages: [
         { role: "system", content: CLASSIFY_PROMPT },
         { role: "user", content: userMessage.slice(0, 1500) },

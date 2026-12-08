@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState, Fragment } from 'react';
+import React, { useState, Fragment } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import dynamic from 'next/dynamic';
 // Updated Import: Use the actual exported type
@@ -133,7 +133,6 @@ export default function ReportModal({ isOpen, onClose, stats, entry, onSubmit }:
                         fileName={`Umbil_PSQ_Report_${new Date().toISOString().split('T')[0]}.pdf`}
                         className="inline-flex justify-center rounded-md border border-transparent bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700"
                       >
-                        {/* @ts-ignore */}
                         {({ loading }) => (loading ? 'Generating PDF...' : 'Download PDF Report')}
                       </PDFDownloadLink>
                     )}

@@ -30,7 +30,7 @@ export default function SettingsPage() {
   const router = useRouter();
   const { isDarkMode, toggleDarkMode } = useTheme();
   
-  const { isPro, loading: userLoading } = useUserEmail();
+  const { isPro } = useUserEmail();
 
   useEffect(() => {
     if (typeof window !== "undefined") {
