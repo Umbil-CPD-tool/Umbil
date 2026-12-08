@@ -14,11 +14,10 @@ const openai = process.env.OPENAI_API_KEY
   ? createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
   : null;
 
-// Prefer a small OpenAI classifier when the key is already present for Ask —
-// gpt-oss-120b is fine for answers but slow for a 40-token routing hop.
-// Set INTENT_PROVIDER=together to force the previous path.
+// Prefer a small OpenAI classifier when the key is already present for Ask.
+// Set INTENT_PROVIDER=together to use the Together tool model instead.
 const INTENT_PROVIDER = (process.env.INTENT_PROVIDER || "openai").toLowerCase();
-const TOGETHER_CLASSIFY_MODEL = process.env.INTENT_MODEL || "openai/gpt-oss-120b";
+const TOGETHER_CLASSIFY_MODEL = process.env.INTENT_MODEL || "zai-org/GLM-5.3-Flash";
 const OPENAI_CLASSIFY_MODEL = process.env.INTENT_OPENAI_MODEL || "gpt-4.1-mini";
 
 const VALID = new Set<AskIntent>([...CHAT_TOOL_IDS, "standard", "capture_learning"]);
