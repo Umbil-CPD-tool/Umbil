@@ -28,7 +28,7 @@ import { CORS_HEADERS, corsPreflight, withCors } from "@/lib/cors";
 const API_KEY = process.env.TOGETHER_API_KEY!;
 const TAVILY_API_KEY = process.env.TAVILY_API_KEY!;
 
-const GPT_OSS_MODEL = "openai/gpt-oss-120b";
+const TOOL_MODEL = "zai-org/GLM-5.3-Flash";
 
 const together = createTogetherAI({ apiKey: API_KEY });
 const tvly = TAVILY_API_KEY ? tavily({ apiKey: TAVILY_API_KEY }) : null;
@@ -168,7 +168,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Determine Model based on toolType categories
-    const activeModelSlug = GPT_OSS_MODEL;
+    const activeModelSlug = TOOL_MODEL;
 
     let context = "";
     if (config.useSearch && config.searchQueryGenerator) {

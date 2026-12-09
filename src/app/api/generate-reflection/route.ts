@@ -15,11 +15,10 @@ import { settleAccess } from "@/lib/billing/complimentary";
 // ---------- Config ----------
 const API_KEY = process.env.TOGETHER_API_KEY!;
 
-const LARGE_MODEL = "openai/gpt-oss-120b";
-// Stay on 120B — Together's smaller serverless models (Qwen 7B, gpt-oss-20b)
-// keep disappearing. Speed comes from low reasoning + a short prompt, not a
-// second model that can 404.
-const FAST_MODEL = "openai/gpt-oss-120b";
+const LARGE_MODEL = "zai-org/GLM-5.3-Flash";
+// Same serverless model for the short modes. Speed comes from low reasoning
+// and a short prompt, not a second model that can disappear.
+const FAST_MODEL = "zai-org/GLM-5.3-Flash";
 
 const together = createTogetherAI({
   apiKey: API_KEY,
