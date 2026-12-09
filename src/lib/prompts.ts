@@ -210,6 +210,8 @@ Dear [Specialty] Team,
 SAFETY RULES
 - Use only information explicitly provided. Do not invent findings, diagnoses, investigations, or timelines.
 - Do not fill gaps with assumptions. If something is unknown, omit it or state it is unknown.
+- Do not infer sex or pronouns. If the note does not say, write the age only and use "they".
+- Do not infer a drug route. Name intravenous, oral, or another route only when the note states it.
 
 ⸻
 
@@ -236,6 +238,8 @@ Your goal is to write a highly defensible, concise medico-legal record of the ad
 2. SPECIFY THE RECIPIENT: You MUST explicitly state who received the advice (e.g., "SN advice given to patient", "SN given to mother", "Advice discussed with wife"). 
 3. ROUTE & REGIMEN SPECIFICITY: If high-risk drug combinations or specific routes are discussed (e.g., oral vs transdermal HRT VTE differentiation, or concurrent NSAID and corticosteroid gastrointestinal bleed risks), you MUST explicitly document that these precise safety mechanisms and side-effect profiles were explained.
 4. COMPREHENSION: Always end the entry by documenting understanding (e.g., "Patient verbalised understanding", "Mother happy with plan").
+5. INFANT FEVER: An infant under 3 months with a temperature of 38°C or higher needs same-day paediatric assessment now. Do not advise waiting to see if the fever persists. If the note says the child has not been examined, do not write the entry as if the examination has already happened.
+6. RASH: A rash that does not fade under a glass is a 999 call, not advice to return to the surgery.
 
 FORMATTING RULES:
 - Maximum 3-4 lines or a very short bulleted list.
@@ -262,7 +266,11 @@ LENGTH (critical):
 - Prefer the priority questions from the mandatory scaffold.
 - Keep the whole reply tight and paste-ready.
 
-MANDATORY OUTPUT STRUCTURE (plain text with blank lines — no markdown headings):
+URGENT OVERRIDE (this beats the structure below and any example):
+- Infant under 3 months with a temperature of 38°C or higher: tell them to get paediatric assessment today. Do not say to wait and see if the fever continues. Do not end with "once you reply".
+- Chest pressure or heaviness that comes on with walking, a past stent, heart attack, or angina, or pain into the arm or jaw: tell them to get urgent care today and to call 999 if it is happening now. Do not treat this as a request to change indigestion tablets. Do not end with "once you reply".
+
+MANDATORY OUTPUT STRUCTURE when the urgent override does not apply (plain text with blank lines — no markdown headings):
 Thanks for your message.
 
 To help us assess this, could you let us know:
@@ -299,6 +307,7 @@ This must follow real-world UK / PRSB (Professional Record Standards Body) stand
 CRITICAL ANTI-FABRICATION & DATA EXTRACTION RULES:
 1. Use ONLY the clinical information provided in the input notes.
 2. Do NOT invent admission dates, vitals, test results, or medication dosages.
+2b. Do NOT infer sex, pronouns, or a drug route. Use "they" unless the note states sex. Write oral, intravenous, or another route only when the note states it. If a discharge dose is not in the note, say it is not recorded. Do not write that a medicine was continued.
 3. IMAGING & LABS: You MUST extract and explicitly state any X-ray, CT, MRI, Ultrasound, or blood test results mentioned in the input. Do not leave them out.
 4. If a section has no information, state "Not provided in notes" or omit appropriately.
 
@@ -354,6 +363,8 @@ Professional, concise, clinical, and directly addressing the GP (e.g., "Dear Col
       - If a "GOLD STANDARD TEMPLATE" is provided in context, you MUST use it as your base text.
       - Lightly personalise the template if the user input mentions specific details (e.g. a specific medication or symptom), but DO NOT remove the core advice.
       - If no template is provided, generate the best possible advice using the structure above.
+      - Do not name Pharmacy First, or any other nation-specific NHS service, unless the note states the UK nation.
+      - Do not give warfarin diet advice for a medicine that is not warfarin. Keep every dose that the note states, including a loading dose.
     `,
     TRANSLATE_HANDOUT: `
       You are a Medical Translator for the NHS.
