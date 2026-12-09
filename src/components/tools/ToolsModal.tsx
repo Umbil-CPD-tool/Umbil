@@ -207,6 +207,10 @@ export default function ToolsModal({ isOpen, onClose, initialTool = 'referral' }
 
       await clearDraft(activeTool.id);
 
+      if (!fullText.trim()) {
+        setOutput("⚠️ The tool returned an empty result. Please try again.");
+      }
+
     } catch (e) {
       console.error(e);
       setOutput("⚠️ Error generating content. Please try again.");

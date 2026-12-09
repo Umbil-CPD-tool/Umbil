@@ -480,7 +480,14 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
                   })),
               ],
               ...(askChat.provider === "together"
-                ? { temperature: toolMode ? 0.3 : 0.2, topP: 0.8 }
+                ? {
+                    temperature: toolMode ? 0.3 : 0.2,
+                    topP: 0.8,
+                    maxOutputTokens: 4096,
+                    providerOptions: {
+                      togetherai: { reasoningEffort: "low" },
+                    },
+                  }
                 : {
                     providerOptions: {
                       openai: {

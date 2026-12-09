@@ -355,7 +355,12 @@ ${quickModeConstraint}
       messages: [{ role: "user", content: finalPrompt }],
       temperature: toolType === 'referral' ? 0.35 : 0.15, 
       topP: 0.9,
-      maxOutputTokens: 2048, 
+      // GLM spends the whole cap on reasoning when this is left at medium,
+      // and the letter then arrives empty. Low keeps a short check, then the text.
+      maxOutputTokens: 4096,
+      providerOptions: {
+        togetherai: { reasoningEffort: "low" },
+      },
     });
 
     return result.toTextStreamResponse({ headers: withCors() });

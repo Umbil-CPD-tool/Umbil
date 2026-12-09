@@ -55,7 +55,10 @@ const generateCandidate = async (
       model: together(MEMORY_MODEL),
       messages,
       temperature: attempt === 0 ? 0.1 : 0,
-      maxOutputTokens: 500,
+      maxOutputTokens: 1024,
+      providerOptions: {
+        togetherai: { reasoningEffort: "low" },
+      },
     });
 
     const parsed = parseMemoryResponse(text);

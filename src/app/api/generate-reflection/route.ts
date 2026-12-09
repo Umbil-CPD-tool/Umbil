@@ -311,7 +311,9 @@ Still to learn: ${learningNeeds || "(blank)"}
       model: together(selectedModel),
       messages: [{ role: "user", content: finalPrompt }],
       temperature: 0.2,
-      maxOutputTokens,
+      // The cap above is the answer. GLM also counts its reasoning against it,
+      // so a short cap comes back as an empty stream.
+      maxOutputTokens: maxOutputTokens + 3072,
       providerOptions: {
         togetherai: {
           reasoningEffort,

@@ -94,6 +94,8 @@ ${context}`
         }
       ],
       temperature: 0.2,
+      max_tokens: 4096,
+      reasoning_effort: "low",
     });
 
     const aiText = completion.choices[0].message.content;
