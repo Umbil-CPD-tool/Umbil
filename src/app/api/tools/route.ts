@@ -28,7 +28,7 @@ import { CORS_HEADERS, corsPreflight, withCors } from "@/lib/cors";
 const API_KEY = process.env.TOGETHER_API_KEY!;
 const TAVILY_API_KEY = process.env.TAVILY_API_KEY!;
 
-const TOOL_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
+const TOOL_MODEL = "zai-org/GLM-5.3-Flash";
 
 const together = createTogetherAI({ apiKey: API_KEY });
 const tvly = TAVILY_API_KEY ? tavily({ apiKey: TAVILY_API_KEY }) : null;

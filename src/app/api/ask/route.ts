@@ -468,7 +468,7 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
           }
 
           // Q&A: OpenAI gpt-5.6-luna when ASK_PROVIDER=openai (default).
-          // Tools: Together DeepSeek V4.1 Flash. Flip Q&A back with ASK_PROVIDER=together.
+          // Tools: Together GLM-5.3-Flash. Flip Q&A back with ASK_PROVIDER=together.
           const askChat = resolveAskChatModel(toolMode);
           const result = await streamText({
               model: askChat.model,
