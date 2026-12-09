@@ -20,7 +20,7 @@ const together = createTogetherAI({ apiKey: API_KEY });
 // Must be a model Together actually serves serverless. Qwen2.5-7B-Instruct-Turbo went
 // dedicated-only and every consolidation silently failed, so memory stopped saving entirely.
 // Override with MEMORY_MODEL if this one is ever retired too.
-export const MEMORY_MODEL = process.env.MEMORY_MODEL || "zai-org/GLM-5.3-Flash";
+export const MEMORY_MODEL = process.env.MEMORY_MODEL || "deepseek-ai/DeepSeek-V4.1-Flash";
 
 const RETRY_NUDGE =
   'Your previous reply was not valid JSON. Reply again with the JSON object only — no prose, no markdown fences. Schema: {"reasoning": string, "memory": string, "update_required": boolean}';

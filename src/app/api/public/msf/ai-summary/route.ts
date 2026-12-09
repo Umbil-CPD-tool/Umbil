@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     const totalResponsesCount = stats?.totalResponses || responses.length;
 
     const completion = await openai.chat.completions.create({
-      model: "zai-org/GLM-5.3-Flash",
+      model: "deepseek-ai/DeepSeek-V4.1-Flash",
       messages: [
         {
           role: "system",
