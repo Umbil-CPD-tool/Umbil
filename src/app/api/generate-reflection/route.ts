@@ -15,10 +15,10 @@ import { settleAccess } from "@/lib/billing/complimentary";
 // ---------- Config ----------
 const API_KEY = process.env.TOGETHER_API_KEY!;
 
-const LARGE_MODEL = "zai-org/GLM-5.3-Flash";
+const LARGE_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
 // Same serverless model for the short modes. Speed comes from low reasoning
 // and a short prompt, not a second model that can disappear.
-const FAST_MODEL = "zai-org/GLM-5.3-Flash";
+const FAST_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
 
 const together = createTogetherAI({
   apiKey: API_KEY,
@@ -311,7 +311,7 @@ Still to learn: ${learningNeeds || "(blank)"}
       model: together(selectedModel),
       messages: [{ role: "user", content: finalPrompt }],
       temperature: 0.2,
-      // The cap above is the answer. GLM also counts its reasoning against it,
+      // The cap above is the answer. The reasoning model also counts its thinking against it,
       // so a short cap comes back as an empty stream.
       maxOutputTokens: maxOutputTokens + 3072,
       providerOptions: {

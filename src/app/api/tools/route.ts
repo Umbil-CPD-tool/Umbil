@@ -28,7 +28,7 @@ import { CORS_HEADERS, corsPreflight, withCors } from "@/lib/cors";
 const API_KEY = process.env.TOGETHER_API_KEY!;
 const TAVILY_API_KEY = process.env.TAVILY_API_KEY!;
 
-const TOOL_MODEL = "zai-org/GLM-5.3-Flash";
+const TOOL_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
 
 const together = createTogetherAI({ apiKey: API_KEY });
 const tvly = TAVILY_API_KEY ? tavily({ apiKey: TAVILY_API_KEY }) : null;
@@ -355,7 +355,7 @@ ${quickModeConstraint}
       messages: [{ role: "user", content: finalPrompt }],
       temperature: toolType === 'referral' ? 0.35 : 0.15, 
       topP: 0.9,
-      // GLM spends the whole cap on reasoning when this is left at medium,
+      // This model spends the whole cap on reasoning when this is left at medium,
       // and the letter then arrives empty. Low keeps a short check, then the text.
       maxOutputTokens: 4096,
       providerOptions: {

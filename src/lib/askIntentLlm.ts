@@ -17,7 +17,7 @@ const openai = process.env.OPENAI_API_KEY
 // Prefer a small OpenAI classifier when the key is already present for Ask.
 // Set INTENT_PROVIDER=together to use the Together tool model instead.
 const INTENT_PROVIDER = (process.env.INTENT_PROVIDER || "openai").toLowerCase();
-const TOGETHER_CLASSIFY_MODEL = process.env.INTENT_MODEL || "zai-org/GLM-5.3-Flash";
+const TOGETHER_CLASSIFY_MODEL = process.env.INTENT_MODEL || "deepseek-ai/DeepSeek-V4.1-Flash";
 const OPENAI_CLASSIFY_MODEL = process.env.INTENT_OPENAI_MODEL || "gpt-4.1-mini";
 
 const VALID = new Set<AskIntent>([...CHAT_TOOL_IDS, "standard", "capture_learning"]);
