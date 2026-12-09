@@ -15,10 +15,10 @@ import { settleAccess } from "@/lib/billing/complimentary";
 // ---------- Config ----------
 const API_KEY = process.env.TOGETHER_API_KEY!;
 
-const LARGE_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
+const LARGE_MODEL = "zai-org/GLM-5.3-Flash";
 // Same serverless model for the short modes. Speed comes from low reasoning
 // and a short prompt, not a second model that can disappear.
-const FAST_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
+const FAST_MODEL = "zai-org/GLM-5.3-Flash";
 
 const together = createTogetherAI({
   apiKey: API_KEY,

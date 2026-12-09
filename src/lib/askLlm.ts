@@ -7,10 +7,10 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { createTogetherAI } from "@ai-sdk/togetherai";
 
-export const TOGETHER_ASK_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
+export const TOGETHER_ASK_MODEL = "zai-org/GLM-5.3-Flash";
 export const OPENAI_ASK_MODEL = process.env.ASK_OPENAI_MODEL || "gpt-5.6-luna";
 
-/** "openai" = GPT-5.6 Luna for ordinary Q&A. "together" = DeepSeek V4.1 Flash on Together. */
+/** "openai" = GPT-5.6 Luna for ordinary Q&A. "together" = GLM-5.3-Flash on Together. */
 export const ASK_PROVIDER = (process.env.ASK_PROVIDER || "openai").toLowerCase();
 
 export const ASK_REASONING_EFFORT =
@@ -69,7 +69,7 @@ export const resolveAskChatModel = (toolMode: boolean): AskChatChoice => {
 
   if (wantOpenAI && !openai) {
     console.warn(
-      "[Umbil] ASK_PROVIDER=openai but OPENAI_API_KEY is missing — falling back to Together DeepSeek V4.1 Flash."
+      "[Umbil] ASK_PROVIDER=openai but OPENAI_API_KEY is missing — falling back to Together GLM-5.3-Flash."
     );
   }
 
