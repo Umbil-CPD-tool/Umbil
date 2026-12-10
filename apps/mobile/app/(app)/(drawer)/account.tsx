@@ -262,7 +262,6 @@ export default function AccountScreen() {
               }}
             >
               Students: add a .ac.uk email to use the £4.99/month student plan.
-              A university email no longer unlocks Pro for free.
             </Text>
           </View>
         </View>

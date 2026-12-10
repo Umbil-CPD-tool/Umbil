@@ -24,13 +24,10 @@ import {
   expireComplimentaryIfNeeded,
   noticeFromRow,
 } from "@/lib/billing/complimentary";
-import { trackPooledQuestions } from "@/lib/usage/questionPool";
 import { CHAT_TOOL_IDS, type ChatToolId } from "@/lib/tools/types";
 import { CORS_HEADERS, corsPreflight, withCors } from "@/lib/cors";
 import {
-  FREE_QUESTION_LIMIT,
   GUEST_QUESTION_LIMIT,
-  QUESTION_USAGE_FEATURE,
   STUDENT_PRO_OFFER,
   correctionToCount,
   formatUserMemoryPrompt,
@@ -287,7 +284,7 @@ export async function POST(req: NextRequest) {
           period: "monthly",
         });
         return NextResponse.json(
-          { error: `You've used the ${GUEST_QUESTION_LIMIT} free questions for visitors. Create a free account for ${FREE_QUESTION_LIMIT} questions a month. ${STUDENT_PRO_OFFER}` },
+          { error: `You've used the ${GUEST_QUESTION_LIMIT} free questions for visitors. Create a free account to keep asking. ${STUDENT_PRO_OFFER}` },
           { status: 429, headers: CORS_HEADERS }
         );
       }
@@ -336,34 +333,7 @@ export async function POST(req: NextRequest) {
     const captureMode = intent === "capture_learning";
     const recentMessages: ClientMessage[] = messages.slice(-MAX_HISTORY_MESSAGES);
 
-    if (userId && !toolMode && !captureMode) {
-      const isAllowed = await trackPooledQuestions(
-        userId,
-        {
-          is_pro: trustedProfile.is_pro,
-          subscription_status: trustedProfile.subscription_status,
-        },
-        supabaseService
-      );
-      if (!isAllowed) {
-        await recordConversionEvent({
-          userId,
-          eventType: "limit_reached",
-          surface: "question",
-          feature: QUESTION_USAGE_FEATURE,
-          source: "ask",
-          channel: channelFromHeader(req.headers.get("x-umbil-channel")),
-          grade: trustedProfile.grade,
-          limit: FREE_QUESTION_LIMIT,
-          period: "monthly",
-        });
-        return NextResponse.json(
-          { error: "LIMIT_REACHED", feature: "clinical questions" },
-          { status: 403, headers: CORS_HEADERS }
-        );
-      }
-    }
-
+    // Signed-in questions are not capped. Tools and learning logs still are.
     // Persistence has to outlive the response stream. Vercel can freeze the invocation the
     // moment the stream closes, which silently dropped chat history and memory writes, so the
     // work is handed to after() instead of being awaited behind a closed controller.

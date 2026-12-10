@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { trackActivationEvent } from "@/lib/analytics/trackActivationClient";
 import type { EmailOtpType } from "@supabase/supabase-js";
 
 const OTP_TYPES = new Set<EmailOtpType>([
@@ -64,6 +65,7 @@ export default function AuthCallbackPage() {
         }
 
         sessionStorage.setItem("justLoggedIn", "true");
+        if (pick("type") === "signup") trackActivationEvent("signup_verified");
         if (pick("type") === "recovery") {
           router.replace("/auth/update-password");
           return;
@@ -89,7 +91,7 @@ export default function AuthCallbackPage() {
           <>
             <p>{error}</p>
             <p style={{ marginTop: 12 }}>
-              <Link href="/auth?mode=signup" className="link">Create an account with your .ac.uk email</Link>
+              <Link href="/auth?mode=signup" className="link">Create an account</Link>
             </p>
           </>
         ) : (

@@ -114,7 +114,6 @@ export const sendProWelcomeEmail = async ({
 
       <p style="font-size: 14px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: ${BRAND}; margin: 0 0 12px;">What's included with Pro?</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 0 0 28px;">
-        ${included("Unlimited clinical questions \u2014 no monthly caps")}
         ${included("Unlimited Capture Learning &amp; AI reflections")}
         ${included("Unlimited clinical tools")}
         ${included("Patient Feedback (PSQ) &amp; Colleague Feedback (MSF) reports")}

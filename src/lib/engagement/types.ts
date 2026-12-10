@@ -225,6 +225,75 @@ export type ConversionFunnelReport = {
   };
 };
 
+export type ActivationFunnelReport = {
+  tracking_started_at: string | null;
+  signup_form_opened: number;
+  signup_form_devices: number;
+  signup_submitted: number;
+  signup_submitted_devices: number;
+  signup_verified: number;
+  signup_verified_devices: number;
+  signup_verified_users: number;
+  welcome_skipped: number;
+  welcome_skipped_users: number;
+  tour_started: number;
+  tour_started_users: number;
+  tour_finished: number;
+  tour_finished_users: number;
+  composer_focused: number;
+  composer_focused_people: number;
+  question_blocked_guest: number;
+  question_blocked_guest_people: number;
+  question_blocked_tour: number;
+  question_blocked_tour_people: number;
+  linked_accounts: number;
+  linked_guest_questions: number;
+  linked_never_asked: number;
+};
+
+const activationNumber = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) ? value : 0;
+
+export const parseActivationReport = (data: unknown): ActivationFunnelReport | null => {
+  const source = typeof data === "string"
+    ? (() => {
+        try {
+          return JSON.parse(data) as unknown;
+        } catch {
+          return null;
+        }
+      })()
+    : data;
+  if (!source || typeof source !== "object") return null;
+  const row = source as Record<string, unknown>;
+  const started = row.tracking_started_at;
+  return {
+    tracking_started_at: typeof started === "string" ? started : null,
+    signup_form_opened: activationNumber(row.signup_form_opened),
+    signup_form_devices: activationNumber(row.signup_form_devices),
+    signup_submitted: activationNumber(row.signup_submitted),
+    signup_submitted_devices: activationNumber(row.signup_submitted_devices),
+    signup_verified: activationNumber(row.signup_verified),
+    signup_verified_devices: activationNumber(row.signup_verified_devices),
+    signup_verified_users: activationNumber(row.signup_verified_users),
+    welcome_skipped: activationNumber(row.welcome_skipped),
+    welcome_skipped_users: activationNumber(row.welcome_skipped_users),
+    tour_started: activationNumber(row.tour_started),
+    tour_started_users: activationNumber(row.tour_started_users),
+    tour_finished: activationNumber(row.tour_finished),
+    tour_finished_users: activationNumber(row.tour_finished_users),
+    composer_focused: activationNumber(row.composer_focused),
+    composer_focused_people: activationNumber(row.composer_focused_people),
+    question_blocked_guest: activationNumber(row.question_blocked_guest),
+    question_blocked_guest_people: activationNumber(row.question_blocked_guest_people),
+    question_blocked_tour: activationNumber(row.question_blocked_tour),
+    question_blocked_tour_people: activationNumber(row.question_blocked_tour_people),
+    linked_accounts: activationNumber(row.linked_accounts),
+    linked_guest_questions: activationNumber(row.linked_guest_questions),
+    linked_never_asked: activationNumber(row.linked_never_asked),
+  };
+};
+
 export type EngagementPayload = {
   generated_at: string;
   timezone: string;
@@ -281,6 +350,7 @@ export type EngagementPayload = {
   growth: GrowthFunnel;
   lifetime: LifetimeTotals;
   conversion?: ConversionFunnelReport | null;
+  activation?: ActivationFunnelReport | null;
 };
 
 export const changePct = (current: number, previous: number): number | null => {

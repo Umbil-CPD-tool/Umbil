@@ -23,12 +23,12 @@ const limitKind = (featureName?: string): LimitKind | null => {
 };
 
 const limitSentence = (kind: LimitKind | null): string => {
-  if (kind === "questions") return "You've used this month's 10 free questions.";
+  if (kind === "questions") return "Clinical questions are included with a free account.";
   if (kind === "tools") return "You've used this month's free tool.";
   if (kind === "learning") {
     return "You've used this month's free learning log.";
   }
-  return "Pro keeps the questions, letters, and learning from clinic in one place.";
+  return "Pro keeps the letters and learning from clinic in one place.";
 };
 
 const ProUpgradeModal = ({ isOpen, onClose, featureName }: ProUpgradeModalProps) => {
@@ -78,14 +78,14 @@ const ProUpgradeModal = ({ isOpen, onClose, featureName }: ProUpgradeModalProps)
           <p className="text-[var(--umbil-muted)] mb-5 leading-relaxed">{limitSentence(reached)}</p>
 
           <div className="space-y-3 mb-5 text-left bg-[var(--umbil-hover-bg)] p-4 rounded-2xl border border-[var(--umbil-divider)]">
-            <p className="text-xs font-bold uppercase tracking-wide text-[var(--umbil-muted)]">Free each month</p>
-            <p className={rowClass("questions")}>10 clinical questions, any answer style</p>
-            <p className={rowClass("tools")}>1 clinical tool</p>
-            <p className={rowClass("learning")}>1 new learning log</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-[var(--umbil-muted)]">Free account</p>
+            <p className={rowClass("questions")}>Unlimited clinical questions, any answer style</p>
+            <p className={rowClass("tools")}>1 clinical tool each month</p>
+            <p className={rowClass("learning")}>1 new learning log each month</p>
             <p className="text-xs font-bold uppercase tracking-wide text-[var(--umbil-brand-teal)] pt-2">Pro</p>
             <div className="flex items-start gap-2">
               <Check className="w-4 h-4 mt-0.5 text-[var(--umbil-brand-teal)] flex-shrink-0" />
-              <span className="font-medium text-sm">Questions, tools, and learning logs without a monthly cap</span>
+              <span className="font-medium text-sm">Tools and learning logs without a monthly cap</span>
             </div>
             <div className="flex items-start gap-2">
               <Check className="w-4 h-4 mt-0.5 text-[var(--umbil-brand-teal)] flex-shrink-0" />

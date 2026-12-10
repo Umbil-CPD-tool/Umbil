@@ -112,12 +112,15 @@ export type SearchInputAreaProps = {
   onToolSelect: (id: ChatToolId) => void;
   handleTourStepChange: (step: number) => void;
   onQuestionsUsedUp?: () => void;
+  onComposerFocus?: () => void;
+  focusSignal?: number;
 };
 
 export const SearchInputArea = ({ 
   q, setQ, ask, loading, isTourOpen, 
   isRecording, isTranscribing, handleMicClick, answerStyle, 
   setAnswerStyle, onToolSelect, handleTourStepChange, onQuestionsUsedUp,
+  onComposerFocus, focusSignal = 0,
 }: SearchInputAreaProps) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dictationBusy = isRecording || isTranscribing;
@@ -151,6 +154,11 @@ export const SearchInputArea = ({
     adjustHeight();
   }, [q, adjustHeight]);
 
+  useEffect(() => {
+    if (!focusSignal || isTourOpen) return;
+    textareaRef.current?.focus();
+  }, [focusSignal, isTourOpen]);
+
   return (
     <div className="ask-bar-stack">
       {suggestions.length > 0 && (
@@ -183,7 +191,10 @@ export const SearchInputArea = ({
         placeholder={placeholder}
         value={isTourOpen ? "What are the red flags for a headache?" : q}
         onChange={(e) => setQ(e.target.value)}
-        onFocus={adjustHeight}
+        onFocus={() => {
+          adjustHeight();
+          onComposerFocus?.();
+        }}
         onClick={adjustHeight}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey) {

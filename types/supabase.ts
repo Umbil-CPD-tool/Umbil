@@ -752,6 +752,7 @@ export type Database = {
           acquisition_content: string | null
           acquisition_medium: string | null
           acquisition_source: string | null
+          activation_device_id: string | null
           created_at: string | null
           current_period_end: string | null
           custom_instructions: string | null
@@ -784,6 +785,7 @@ export type Database = {
           acquisition_content?: string | null
           acquisition_medium?: string | null
           acquisition_source?: string | null
+          activation_device_id?: string | null
           created_at?: string | null
           current_period_end?: string | null
           custom_instructions?: string | null
@@ -816,6 +818,7 @@ export type Database = {
           acquisition_content?: string | null
           acquisition_medium?: string | null
           acquisition_source?: string | null
+          activation_device_id?: string | null
           created_at?: string | null
           current_period_end?: string | null
           custom_instructions?: string | null

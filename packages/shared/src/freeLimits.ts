@@ -1,3 +1,4 @@
+/** Kept for older counters. Signed-in questions are not capped. Visitors still use GUEST_QUESTION_LIMIT. */
 export const FREE_QUESTION_LIMIT = 10;
 export const FREE_TOOL_LIMIT = 1;
 export const FREE_CPD_LIMIT = 1;
@@ -49,7 +50,7 @@ export const summedMonthlyUsage = (
     return total + countInCurrentMonth(row.usage_count, row.last_reset_date, now);
   }, 0);
 
-/** Cap for the shared question counter. Older per-style rows are not included. */
+/** Older helper. Signed-in questions are not capped, so the ask route does not use this. */
 export const questionIncrementRoom = (
   _rows?: readonly UsageCountRow[],
   _now?: Date
@@ -60,10 +61,7 @@ export const remainingOf = (used: number, limit: number): number => Math.max(0, 
 export type AllowanceKind = "questions" | "tools" | "cpd";
 
 export const allowanceHint = (kind: AllowanceKind, remaining: number): string => {
-  if (kind === "questions") {
-    if (remaining === 0) return "No questions left this month.";
-    return remaining === 1 ? "1 question left this month." : `${remaining} questions left this month.`;
-  }
+  if (kind === "questions") return "";
   if (kind === "tools") {
     if (remaining === 0) return "No tool generations left this month.";
     return remaining === 1

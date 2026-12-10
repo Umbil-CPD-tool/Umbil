@@ -1,18 +1,17 @@
 // src/components/home/HomeModals.tsx
 import React from "react";
 
-export function TourWelcomeModal({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
+export function TourWelcomeModal({ onAsk, onStart }: { onAsk: () => void; onStart: () => void }) {
   return (
     <div className="modal-overlay">
-      <div className="modal-content" style={{ maxWidth: '400px', textAlign: 'center', padding: '32px' }}>
-        <div style={{ fontSize: '40px', marginBottom: '16px' }}>👋</div>
-        <h2 style={{ marginBottom: '12px', fontSize: '1.5rem' }}>Welcome to Umbil</h2>
+      <div className="modal-content" role="dialog" aria-labelledby="welcome-ask-title" style={{ maxWidth: '400px', textAlign: 'center', padding: '32px' }}>
+        <h2 id="welcome-ask-title" style={{ marginBottom: '12px', fontSize: '1.5rem' }}>Ask your first question</h2>
         <p style={{ color: 'var(--umbil-muted)', marginBottom: '24px', lineHeight: '1.5' }}>
-          Your new clinical co-pilot is ready. Would you like a 60-second tour of the key features?
+          Type a clinical question to get an answer. A short tour is there afterwards if you want it.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <button className="btn btn--primary" onClick={onStart} style={{ width: '100%' }}>Take the Tour</button>
-          <button className="btn btn--outline" onClick={onSkip} style={{ width: '100%' }}>Skip for Now</button>
+          <button type="button" className="btn btn--primary" onClick={onAsk} style={{ width: '100%' }}>Ask a question</button>
+          <button type="button" className="btn btn--outline" onClick={onStart} style={{ width: '100%' }}>Show me around</button>
         </div>
       </div>
     </div>

@@ -2,7 +2,7 @@ import type { ModelSpendReport } from "@/lib/billing/modelSpend";
 import type { ProAccessBreakdown } from "@/lib/engagement/proAccess";
 import { formatMinorUnits, type StripeRevenueSummary } from "@/lib/stripe/revenue";
 import { mergeToolRows } from "./toolNames";
-import { formatChange, type ConversionFunnelReport, type EngagementPayload } from "./types";
+import { formatChange, type ActivationFunnelReport, type ConversionFunnelReport, type EngagementPayload } from "./types";
 import {
   DEFAULT_TREND_RANGE,
   filterMonths,
@@ -205,6 +205,30 @@ Return rates count a later day, not a second question in the same sitting.
 `;
 };
 
+const activationBriefing = (report: ActivationFunnelReport | null | undefined): string => {
+  if (!report) return "";
+  const started = report.tracking_started_at
+    ? `Tracking started ${report.tracking_started_at}.`
+    : "No activation events yet. Counts below stay at zero until the next signup.";
+  return `
+## First question path
+
+${started} Browsers are distinct device ids. People are signed-in accounts. This does not include signups from before tracking.
+- Signup form opened: ${n(report.signup_form_devices)} browsers (${n(report.signup_form_opened)} opens)
+- Signup form submitted: ${n(report.signup_submitted_devices)} browsers (${n(report.signup_submitted)} submits)
+- Email code entered: ${n(report.signup_verified_devices)} browsers (${n(report.signup_verified_users)} people)
+- Skipped the welcome tour: ${n(report.welcome_skipped_users)} people
+- Started the tour: ${n(report.tour_started_users)} people
+- Finished the tour: ${n(report.tour_finished_users)} people
+- Reached the ask box: ${n(report.composer_focused_people)}
+- Blocked by the 3 guest questions: ${n(report.question_blocked_guest_people)} (${n(report.question_blocked_guest)} times)
+- Blocked because the tour was open: ${n(report.question_blocked_tour_people)} (${n(report.question_blocked_tour)} times)
+- Accounts linked to a browser: ${n(report.linked_accounts)}
+- Of those, the browser had already asked as a guest: ${n(report.linked_guest_questions)}
+- Of those guest askers, still no logged-in question: ${n(report.linked_never_asked)}
+`;
+};
+
 export const buildEngagementBriefingMarkdown = (
   payload: EngagementPayload,
   revenue?: StripeRevenueSummary | null,
@@ -232,7 +256,9 @@ This file is meant to be pasted into ChatGPT, Claude, or similar. It is aggregat
 - The **token estimate** is a rough cost from logged tokens. **What the models have cost** is the Together credit used plus the OpenAI invoice, in pounds.
 - Trend tables use ${trends.named} and leave off the week and the month still in progress, so an early Monday does not look like a collapse. This week's numbers are in the section above those tables.
 - Acquisition source is blank until ads use UTM links (utm_source, utm_medium, utm_campaign).
+- A guest question is tied to an account only after that browser signs up and the device id is saved. Older accounts stay unlinked.
 ${conversionBriefing(payload.conversion)}
+${activationBriefing(payload.activation)}
 ## Since launch
 
 - First recorded question: ${isoDate(l.first_question_at)}

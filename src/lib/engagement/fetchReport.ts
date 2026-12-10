@@ -1,6 +1,8 @@
 import { supabaseService } from "@/lib/supabaseService";
 import {
+  parseActivationReport,
   tidyDisplayName,
+  type ActivationFunnelReport,
   type ConversionFunnelReport,
   type EngagementAskModeRow,
   type EngagementAskModeWeekRow,
@@ -71,13 +73,23 @@ export const loadConversionFunnel = async (): Promise<ConversionFunnelReport | n
   return parseConversion(conversion.data);
 };
 
+const loadActivationFunnel = async (): Promise<ActivationFunnelReport | null> => {
+  const activation = await supabaseService.rpc("analytics_activation_funnel");
+  if (activation.error) {
+    console.error("Could not load activation funnel:", activation.error.message);
+    return null;
+  }
+  return parseActivationReport(activation.data);
+};
+
 export const fetchEngagementPayload = async (): Promise<EngagementPayload> => {
-  const [engagement, growth, lifetime, askModes, conversion] = await Promise.all([
+  const [engagement, growth, lifetime, askModes, conversion, activation] = await Promise.all([
     supabaseService.rpc("analytics_engagement_payload"),
     supabaseService.rpc("analytics_growth_funnel"),
     supabaseService.rpc("analytics_lifetime_totals"),
     supabaseService.rpc("analytics_ask_mode_stats"),
     loadConversionFunnel(),
+    loadActivationFunnel(),
   ]);
 
   if (engagement.error || !engagement.data) {
@@ -129,5 +141,6 @@ export const fetchEngagementPayload = async (): Promise<EngagementPayload> => {
       grades: totals.grades ?? [],
     },
     conversion,
+    activation,
   };
 };
