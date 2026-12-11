@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { supabaseService } from "@/lib/supabaseService";
 import { streamText } from "ai";
 import { tavily } from "@tavily/core";
-import { resolveAskChatModel, resolveAskReasoningEffort } from "@/lib/askLlm";
+import { resolveAskChatModel, resolveAskReasoningEffort, resolveReferralModel } from "@/lib/askLlm";
 import { SYSTEM_PROMPTS, STYLE_MODIFIERS } from "@/lib/prompts";
 import { updateMemory } from "@/lib/memory";
 import { loadClinicianMemory } from "@/lib/clinicianMemories";
@@ -488,9 +488,8 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
 `.trim();
           }
 
-          // Q&A: OpenAI gpt-5.6-luna when ASK_PROVIDER=openai (default).
-          // Tools: Together GLM-5.3-Flash. Flip Q&A back with ASK_PROVIDER=together.
-          const askChat = resolveAskChatModel(toolMode);
+          // Q&A and referral letters: Luna. Other tools: Together GLM-5.3-Flash.
+          const askChat = intent === "referral" ? resolveReferralModel() : resolveAskChatModel(toolMode);
           const modelMessages = recentMessages.map((m: ClientMessage) => ({
             role: m.role,
             content: m.role === "user" ? sanitizeQuery(m.content) : m.content,

@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { streamText } from "ai";
 import { createTogetherAI } from "@ai-sdk/togetherai";
+import { resolveReferralModel } from "@/lib/askLlm";
 import { tavily } from "@tavily/core";
 import { 
   SYSTEM_PROMPTS, 
@@ -172,8 +173,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Determine Model based on toolType categories
-    const activeModelSlug = TOOL_MODEL;
+    const referralModel = toolType === "referral" ? resolveReferralModel() : null;
 
     let context = "";
     if (config.useSearch && config.searchQueryGenerator) {
@@ -365,16 +365,18 @@ ${quickModeConstraint}
     finalPrompt += `\nOUTPUT:\n`;
 
     const result = await streamText({
-      model: together(activeModelSlug),
+      model: referralModel ? referralModel.model : together(TOOL_MODEL),
       messages: [{ role: "user", content: finalPrompt }],
-      temperature: toolType === 'referral' ? 0.35 : 0.15, 
-      topP: 0.9,
-      // This model spends the whole cap on reasoning when this is left at medium,
-      // and the letter then arrives empty. Low keeps a short check, then the text.
+      temperature: toolType === 'referral' ? 0.35 : 0.15,
       maxOutputTokens: 4096,
-      providerOptions: {
-        togetherai: { reasoningEffort: "low" },
-      },
+      ...(referralModel?.provider === "openai"
+        ? { providerOptions: { openai: { reasoningEffort: "low" } } }
+        : {
+            topP: 0.9,
+            // GLM spends the whole cap on reasoning when this is left at medium,
+            // and the letter then arrives empty. Low keeps a short check, then the text.
+            providerOptions: { togetherai: { reasoningEffort: "low" } },
+          }),
     });
 
     return result.toTextStreamResponse({ headers: withCors() });
