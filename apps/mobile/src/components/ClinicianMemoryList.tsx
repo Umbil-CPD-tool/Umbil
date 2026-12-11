@@ -25,6 +25,7 @@ export const ClinicianMemoryList = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -63,6 +64,8 @@ export const ClinicianMemoryList = () => {
       const rows = await replaceMyMemories(text);
       setText(memoryBoxText(rows.map((row) => row.body)));
       setSavedCount(rows.length);
+      setSavedMessage("Memory saved.");
+      setTimeout(() => setSavedMessage(null), 2500);
     } catch (saveError: unknown) {
       setError(messageFrom(saveError));
     } finally {
@@ -151,6 +154,9 @@ export const ClinicianMemoryList = () => {
           <Text style={{ color: "#fff", fontFamily: fonts.bold }}>Save memory</Text>
         )}
       </Pressable>
+      {savedMessage ? (
+        <Text style={{ color: colors.primary, fontFamily: fonts.semiBold, marginTop: 12 }}>{savedMessage}</Text>
+      ) : null}
       {error ? (
         <Text style={{ color: colors.danger, fontFamily: fonts.regular, marginTop: 12 }}>{error}</Text>
       ) : null}
