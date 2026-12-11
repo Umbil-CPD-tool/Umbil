@@ -208,7 +208,7 @@ export function TrustFooter() {
              <div>
                <h4 className="text-slate-200 font-bold mb-1">Privacy First</h4>
                <p className="text-sm text-slate-500 leading-relaxed">
-                 We do not store patient identifiers. Your queries are anonymized.
+                 Do not enter patient names or NHS numbers. Umbil is not a patient record.
                </p>
              </div>
            </div>
@@ -266,6 +266,9 @@ export function TrustFooter() {
                </Link>
                <Link href="/blog/newsletter" className="hover:text-emerald-500 transition-colors underline decoration-slate-700 underline-offset-4">
                   Newsletter
+               </Link>
+               <Link href="/trust" className="hover:text-emerald-500 transition-colors underline decoration-slate-700 underline-offset-4">
+                  Trust
                </Link>
                <Link href="/privacy" className="hover:text-emerald-500 transition-colors underline decoration-slate-700 underline-offset-4">
                   Privacy Policy

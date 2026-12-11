@@ -93,7 +93,7 @@ export default function LandingPage() {
               <div className="flex flex-wrap justify-center gap-x-8 gap-y-3 text-sm font-medium text-slate-500 dark:text-slate-500">
                 <div className="flex items-center gap-2">
                    <ShieldCheck size={16} className="text-teal-600 dark:text-teal-400" />
-                   <span>GDPR Compliant</span>
+                   <span>Database in London</span>
                 </div>
                 <div className="flex items-center gap-2">
                    <Check size={16} className="text-teal-600 dark:text-teal-400" />

@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <div className="container max-w-4xl mx-auto py-12 px-4">
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold mb-4">Privacy Policy</h1>
-          <p className="text-slate-500">Last updated: {new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</p>
+          <p className="text-slate-500">Last updated: 11 December 2026</p>
         </div>
 
         <div className="card mb-8">
@@ -47,7 +47,7 @@ export default function PrivacyPage() {
                   <strong>Do not upload real patient names, NHS numbers, or identifiable data.</strong>
                 </li>
                 <li>
-                  We employ automated server-side filters to detect and redact potential personal identifiers before data is processed by our AI models.
+                  Some AI steps pass text through automated checks that remove emails, phone numbers, and long number runs. Those checks do not catch every name or identifier. Do not rely on them.
                 </li>
                 <li>
                   <strong>User Responsibility:</strong> You are responsible for ensuring that any content you input into Umbil is appropriately anonymised and does not contain patient-identifiable information.
@@ -91,7 +91,7 @@ export default function PrivacyPage() {
                   Understand, in aggregate and without naming you, how different clinician groups use Umbil. We do not sell this data. If we ever share de-identified summaries with the NHS or a public body, we will update this policy first.
                 </li>
                 <li>
-                  <strong>AI Processing:</strong> User inputs may be processed by third-party AI providers (such as OpenAI or Anthropic) solely to generate responses, under strict contractual confidentiality obligations. We do not use your inputs to train public AI models.
+                  <strong>AI Processing:</strong> Text you submit may be sent to OpenAI or Together to generate the answer, letter, or summary you asked for. We do not use your inputs to train Umbil&apos;s own models. Provider retention follows that provider&apos;s terms. Deleting your Umbil account does not delete a copy already sent to a provider.
                 </li>
               </ul>
             </section>
@@ -100,26 +100,35 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-xl font-semibold mb-3 text-teal-600">5. Security & Storage</h2>
               <p className="mb-2">
-                Your data is encrypted at rest and in transit. We partner with industry-leading infrastructure providers located in the UK/EU or operating under appropriate data protection safeguards:
+                Traffic to Umbil is encrypted in transit (HTTPS). The database is encrypted at rest by our host. We do not add a separate encryption layer on each column.
               </p>
               <ul className="list-disc pl-5 space-y-2">
                 <li>
-                  <strong>Supabase:</strong> For authentication and database hosting (Enterprise-grade security).
+                  <strong>Supabase:</strong> Authentication and the database, in London (eu-west-2).
                 </li>
                 <li>
-                  <strong>Vercel:</strong> For secure application deployment.
+                  <strong>Vercel:</strong> Application hosting and web analytics.
+                </li>
+                <li>
+                  <strong>OpenAI and Together:</strong> AI answers, document tools, and dictation.
+                </li>
+                <li>
+                  <strong>Stripe:</strong> Subscription billing. <strong>Resend:</strong> Transactional email.
                 </li>
               </ul>
+              <p className="mt-2">
+                A current summary of controls, and the certifications we do not yet hold, is on the <Link href="/trust" className="underline hover:text-teal-500">Trust Centre</Link>.
+              </p>
             </section>
 
             {/* 6. Cookies */}
             <section>
               <h2 className="text-xl font-semibold mb-3 text-teal-600">6. Cookies</h2>
               <p className="mb-2">
-                The Umbil application uses cookies <strong>strictly for essential functional purposes</strong> to help the page run smoother and maintain your secure login session. 
+                Umbil uses cookies to keep you signed in, and a device cookie so guest limits and acquisition measurement stay attached to the same browser.
               </p>
-              <p className="font-semibold text-teal-700 dark:text-teal-400">
-                We do not use cookies for analytics, tracking, or marketing. No analytics are being performed with these cookies.
+              <p>
+                We also use Vercel Web Analytics for aggregate page views. We do not use advertising or marketing cookies.
               </p>
             </section>
 
@@ -130,7 +139,7 @@ export default function PrivacyPage() {
                 We retain your personal profile data, CPD logs, and anonymized appraisal cycles only for as long as your account remains active with us. This ensures your historical data is reliably available for your annual appraisals.
               </p>
               <p>
-                You may delete your account and all associated data instantly via the <strong>Settings</strong> page. Once you initiate a deletion, all learning logs, user profiles, and associated PSQ/MSF cycles are permanently erased from our active databases and cannot be recovered.
+                You may delete your account via the <strong>Settings</strong> page. That removes your profile and the chat, CPD, PDP, tool history, memories, and PSQ/MSF records stored against it. A content report you submitted may be kept so we can review the issue. Deletion does not reach copies already sent to an AI provider.
               </p>
             </section>
 
@@ -151,7 +160,7 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-xl font-semibold mb-3 text-teal-600">9. Contact Us</h2>
               <p>
-                If you have questions about this privacy policy, please contact us via the Feedback button in the navigation menu or email us at <a href="mailto:support@umbil.co.uk" className="underline hover:text-teal-500">support@umbil.co.uk</a>.
+                If you have questions about this privacy policy, or you want to report a security issue, email <a href="mailto:support@umbil.co.uk" className="underline hover:text-teal-500">support@umbil.co.uk</a>. Security and governance credentials are listed on the <Link href="/trust" className="underline hover:text-teal-500">Trust Centre</Link>.
               </p>
             </section>
 

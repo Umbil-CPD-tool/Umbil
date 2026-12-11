@@ -10,7 +10,7 @@ import { colors, radii, spacing } from "@/theme/colors";
 import { fonts } from "@/theme/typography";
 
 const TRUST_ITEMS = [
-  { icon: "shield-checkmark-outline" as const, label: "GDPR Compliant" },
+  { icon: "shield-checkmark-outline" as const, label: "Database in London" },
   { icon: "checkmark-circle-outline" as const, label: "UK clinical guidelines" },
   { icon: "medkit-outline" as const, label: "Built by UK Doctors" },
 ];
