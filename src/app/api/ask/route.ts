@@ -124,7 +124,7 @@ const TAVILY_API_KEY = process.env.TAVILY_API_KEY!;
 const ENABLE_CHAT_RAG = process.env.ENABLE_CHAT_RAG === "true";
 
 /** Keep recent turns only — long histories inflate TTFT. */
-const MAX_HISTORY_MESSAGES = 6;
+const MAX_HISTORY_MESSAGES = 12;
 
 const TOOL_INTENTS: ToolIntent[] = [...CHAT_TOOL_IDS];
 

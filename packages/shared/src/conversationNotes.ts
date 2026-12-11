@@ -46,6 +46,7 @@ export type ConversationNote = {
   title: string;
   summary: string;
   updatedAt: string;
+  topics?: string;
 };
 
 const PRIOR_PATTERNS: RegExp[] = [
@@ -57,6 +58,10 @@ const PRIOR_PATTERNS: RegExp[] = [
   /\bwhat did we (?:decide|say|agree)\b/i,
   /\bwe (?:discussed|talked about|decided)\b/i,
   /\bthat (?:project|article|piece|referral|case) we\b/i,
+  /\b(?:the|that|my|our) (?:editorial|article|project|piece|referral|letter)\b/i,
+  /\bwhere we left\b/i,
+  /\bleft off\b/i,
+  /\bback to (?:the|that|my)\b/i,
   /\bcontinue (?:from|where|the)\b/i,
   /\bearlier conversation\b/i,
 ];
@@ -107,6 +112,33 @@ export const mergeConversationNote = (
   return { title, summary: clipRolling(combined, 700) };
 };
 
+/** Reads the model's work/decision JSON. Empty when this turn has no decision. */
+export const parseWorkDecision = (raw: string): string => {
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) return "";
+  try {
+    const parsed = JSON.parse(raw.slice(start, end + 1)) as { work?: unknown; decision?: unknown };
+    const work = typeof parsed.work === "string" ? parsed.work.replace(/\s+/g, " ").trim() : "";
+    const decision = typeof parsed.decision === "string" ? parsed.decision.replace(/\s+/g, " ").trim() : "";
+    const combined = [work, decision].filter(Boolean).join(". ");
+    const cleaned = redactClinicalIdentifiers(combined);
+    if (cleaned.length < 8) return "";
+    if (/\b\d{3}[-\s]?\d{3}[-\s]?\d{4}\b|@/.test(cleaned)) return "";
+    return clipNoteText(cleaned, 150);
+  } catch {
+    return "";
+  }
+};
+
+/** Puts the latest decision at the top of the note and replaces an older one. */
+export const applyWorkDecision = (summary: string, decision: string): string => {
+  const body = summary.replace(/^Decision:.*(?:\n|$)/, "").trim();
+  const line = decision.trim();
+  const combined = line ? `Decision: ${line}\n${body}` : body;
+  return clipRolling(combined, 700);
+};
+
 export const wantsPriorWork = (message: string): boolean => {
   const text = message.replace(/\s+/g, " ").trim();
   if (!text || /\bremember that i\b/i.test(text)) return false;
@@ -118,6 +150,24 @@ export const priorWindowDays = (message: string): number => {
   if (/\blast week\b/i.test(message)) return 14;
   if (/\blast month\b/i.test(message)) return 40;
   return 120;
+};
+
+const TOPIC_GROUPS = [
+  ["editorial", "article", "essay", "piece", "writing"],
+  ["referral", "letter"],
+  ["reflection", "cpd", "pdp", "learning", "portfolio"],
+  ["guideline", "sign", "nice", "scottish"],
+];
+
+/** Words plus close cousins, so "the editorial" can find a note that said "article". */
+export const workTopics = (title: string, summary: string): string => {
+  const text = `${title} ${summary}`.toLowerCase();
+  const words = text
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((word) => word.length > 3 && !STOPWORDS.has(word));
+  const cousins = TOPIC_GROUPS.filter((group) => group.some((word) => text.includes(word))).flat();
+  return [...new Set([...words, ...cousins])].slice(0, 24).join(" ");
 };
 
 const keywords = (message: string): string[] =>
@@ -147,15 +197,26 @@ export const selectRelatedNotes = (
 
   const scored = pool
     .map((note) => {
-      const haystack = `${note.title} ${note.summary}`.toLowerCase();
+      const haystack = `${note.title} ${note.summary} ${note.topics ?? ""} ${workTopics(note.title, note.summary)}`.toLowerCase();
       const score = tokens.reduce((total, token) => total + (haystack.includes(token) ? 1 : 0), 0);
       return { note, score };
     })
     .filter((item) => item.score > 0)
-    .sort((left, right) => right.score - left.score || byRecent(left.note, right.note));
+    .sort((left, right) => byRecent(left.note, right.note) || right.score - left.score);
 
   if (scored.length === 0 && recencyPhrase) return [...pool].sort(byRecent).slice(0, 3);
-  return scored.slice(0, 3).map((item) => item.note);
+  return scored.slice(0, 1).map((item) => item.note);
+};
+
+/** True when this chat already contains the work they are asking about. */
+export const noteMatchesMessage = (
+  message: string,
+  note: { title: string; summary: string; topics?: string }
+): boolean => {
+  const tokens = keywords(message);
+  if (tokens.length === 0) return false;
+  const haystack = `${note.title} ${note.summary} ${note.topics ?? ""} ${workTopics(note.title, note.summary)}`.toLowerCase();
+  return tokens.some((token) => haystack.includes(token));
 };
 
 export const formatContinuityBlock = (
@@ -165,13 +226,13 @@ export const formatContinuityBlock = (
   const parts: string[] = [];
   if (current?.summary.trim()) {
     parts.push(
-      `EARLIER IN THIS CONVERSATION (${current.title}):\n${current.summary.trim()}\nThis is the same conversation. Do not carry these details into a different case.`
+      `EARLIER IN THIS CONVERSATION (${current.title}):\n${current.summary.trim()}\nIf a line starts with Decision:, that is what was decided. State it. Do not say there is no recorded decision. This is the work they mean. Do not replace it with a different earlier chat.`
     );
   }
   if (related.length > 0) {
     const lines = related.map((note) => `- ${note.title}: ${note.summary.replace(/\s+/g, " ").trim()}`);
     parts.push(
-      `RELATED EARLIER WORK (this clinician's own previous chats):\n${lines.join("\n")}\nUse this only when they are clearly continuing that work. Do not copy details from one case into another, and do not treat it as a new clinical fact.`
+      `RELATED EARLIER WORK (this clinician's own previous chats):\n${lines.join("\n")}\nIf a line starts with Decision:, that is what was decided. State it. Do not say there is no recorded decision. Use this only when they are clearly continuing that work. Do not copy details from one case into another.`
     );
   }
   return parts.length ? `\n${parts.join("\n\n")}\n` : "";

@@ -182,6 +182,13 @@ export const formatUserMemoryPrompt = (memory: string | null, signedIn: boolean)
   return `\n\nUSER MEMORY (Profile → Memory):\n"${memory.trim()}"\n${DELIVERY_FENCE}\nThe clinician is signed in. If they state a new fact about themselves, tell them it will be added to Profile → Memory. Do not say you cannot update memory.\n`;
 };
 
+/** How they like to work. Delivery and depth only. */
+export const formatWorkingPortrait = (portrait: string | null | undefined): string => {
+  const text = portrait?.trim();
+  if (!text) return "";
+  return `\nHOW THIS CLINICIAN WORKS:\n${text}\nThis changes depth, tone, and the shape of the work only. It does not change doses, red flags, safety-netting, or what a guideline recommends.\n`;
+};
+
 /** Tool pages only receive this when the clinician actually has notes. */
 export const formatToolMemoryNote = (memory: string): string =>
   `\nCLINICIAN PREFERENCES (Profile → Memory):\n"${memory.trim()}"\n${DELIVERY_FENCE}\n`;

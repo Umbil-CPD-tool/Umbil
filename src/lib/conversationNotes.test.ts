@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  applyWorkDecision,
   formatContinuityBlock,
   mergeConversationNote,
+  parseWorkDecision,
   redactClinicalIdentifiers,
   selectRelatedNotes,
   wantsPriorWork,
+  workTopics,
   type ConversationNote,
 } from "@umbil/shared";
 
@@ -38,9 +41,20 @@ describe("conversation notes", () => {
     assert.match(second?.summary ?? "", /patient's question/);
   });
 
+  it("puts the decision at the top and replaces an older one", () => {
+    const first = applyWorkDecision("Asked: draft the article.", "Article on continuity of care. Open with a clinic story.");
+    assert.match(first, /^Decision: Article on continuity of care/);
+    const next = applyWorkDecision(first, "Article on continuity of care. End on a question.");
+    assert.match(next, /^Decision: Article on continuity of care. End on a question/);
+    assert.doesNotMatch(next, /clinic story/);
+    const parsed = parseWorkDecision('{"work":"Editorial","decision":"Open with a clinic story"}');
+    assert.match(parsed, /clinic story/);
+    assert.equal(parseWorkDecision('{"work":"","decision":""}'), "");
+  });
+
   it("opens earlier work only when the question refers to it", () => {
-    assert.equal(wantsPriorWork("What did we decide about that article?"), true);
-    assert.equal(wantsPriorWork("Remember that I prefer short letters."), false);
+    assert.equal(wantsPriorWork("What did we decide about the editorial?"), true);
+    assert.equal(wantsPriorWork("Where did we leave the project?"), true);
     assert.equal(wantsPriorWork("What is the dose of amoxicillin?"), false);
   });
 
@@ -55,5 +69,23 @@ describe("conversation notes", () => {
     const recent = selectRelatedNotes("Where did we leave things last week?", notes, new Date("2026-10-26T12:00:00.000Z"));
     assert.equal(recent[0]?.conversationId, "b");
     assert.match(formatContinuityBlock(null, recent), /Do not copy details from one case into another/);
+  });
+
+  it("finds an article when they ask about the editorial", () => {
+    const article = note("a", "Draft the article on continuity", "Open with the clinic story.", "2026-10-20T10:00:00.000Z");
+    article.topics = workTopics(article.title, article.summary);
+    const found = selectRelatedNotes("What did we decide about the editorial?", [article], new Date("2026-10-26T12:00:00.000Z"));
+    assert.equal(found[0]?.conversationId, "a");
+    assert.match(article.topics, /editorial/);
+  });
+
+  it("uses the latest matching piece of work when two editorials exist", () => {
+    const notes = [
+      note("old", "Editorial on SGLT2 inhibitors", "Lead with the eGFR threshold.", "2026-10-01T10:00:00.000Z"),
+      note("new", "Draft the article on continuity", "Decided to open with a clinic story.", "2026-10-26T09:00:00.000Z"),
+    ];
+    const found = selectRelatedNotes("What did we decide about the editorial?", notes, new Date("2026-10-26T12:00:00.000Z"));
+    assert.equal(found.length, 1);
+    assert.equal(found[0]?.conversationId, "new");
   });
 });

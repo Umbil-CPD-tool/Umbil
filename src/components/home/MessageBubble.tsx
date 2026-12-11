@@ -162,7 +162,7 @@ export const MessageBubble = ({
   };
 
   return (
-    <div id={highlightId} className={className}>
+    <div id={highlightId || `chat-msg-${index}`} className={className}>
       <div id={`msg-content-${index}`}>
         {hasToolCall && entry.toolCall ? (
           <ToolResultCard

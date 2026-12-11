@@ -17,6 +17,7 @@ const messageFrom = (error: unknown): string =>
 export const ClinicianMemoryList = () => {
   const [text, setText] = useState("");
   const [signals, setSignals] = useState<CountingSignal[]>([]);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [savedCount, setSavedCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -52,6 +53,8 @@ export const ClinicianMemoryList = () => {
       const rows = await replaceMyMemories(text);
       setText(memoryBoxText(rows.map((row) => row.body)));
       setSavedCount(rows.length);
+      setSavedMessage("Memory saved.");
+      window.setTimeout(() => setSavedMessage(null), 2500);
     } catch (saveError: unknown) {
       setError(messageFrom(saveError));
     } finally {
@@ -121,6 +124,9 @@ export const ClinicianMemoryList = () => {
         >
           {saving ? "Saving..." : "Save memory"}
         </button>
+        {savedMessage ? (
+          <p style={{ color: "var(--umbil-brand-teal)", marginTop: 12, marginBottom: 0 }}>{savedMessage}</p>
+        ) : null}
         {error ? <p style={{ color: "var(--umbil-danger, #b42318)", marginTop: 12 }}>{error}</p> : null}
       </div>
     </div>

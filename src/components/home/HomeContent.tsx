@@ -167,6 +167,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
   const [loadingMsg, setLoadingMsg] = useState(loadingMessages[0]);
   const [conversation, setConversation] = useState<ConversationEntry[]>([]);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const jumpToLatestRef = useRef(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -355,6 +356,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
                     if (item.answer) reconstructed.push(parseStoredAnswer(item.answer, item.question));
                 });
                 setConversation(reconstructed);
+                jumpToLatestRef.current = true;
             } else setConversation([]);
             setLoading(false);
         });
@@ -488,6 +490,22 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
     }
   };
 
+  const scrollLastQuestionToTop = () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    let lastUser = -1;
+    conversation.forEach((entry, index) => {
+      if (entry.type === "user") lastUser = index;
+    });
+    const question = lastUser >= 0 ? document.getElementById(`chat-msg-${lastUser}`) : null;
+    if (!question) {
+      messagesEndRef.current?.scrollIntoView({ block: "end", behavior: "auto" });
+      return;
+    }
+    const top = question.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    container.scrollTop = Math.max(0, top - 16);
+  };
+
   const scrollToBottom = (instant = false) => {
     if (skipAutoScrollRef.current) return;
     const container = scrollContainerRef.current;
@@ -506,9 +524,20 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
   }, [conversation.length]);
 
   useEffect(() => {
+    if (conversation.length === 0) return;
+    if (jumpToLatestRef.current) {
+      jumpToLatestRef.current = false;
+      const run = () => scrollLastQuestionToTop();
+      const first = setTimeout(run, 60);
+      const second = setTimeout(run, 280);
+      return () => {
+        clearTimeout(first);
+        clearTimeout(second);
+      };
+    }
     const timeoutId = setTimeout(() => scrollToBottom(), 50);
     return () => clearTimeout(timeoutId);
-  }, [conversation.length]);
+  }, [conversation]);
 
   useEffect(() => {
     const scrollQuery = searchParams.get("scroll");

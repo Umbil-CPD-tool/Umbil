@@ -124,6 +124,7 @@ export {
   memoryBoxText,
   parseMemoryBox,
   formatUserMemoryPrompt,
+  formatWorkingPortrait,
   formatToolMemoryNote,
 } from "./memoryItems";
 export type {
@@ -151,10 +152,14 @@ export {
   clipNoteText,
   buildTurnPoint,
   mergeConversationNote,
+  parseWorkDecision,
+  applyWorkDecision,
   wantsPriorWork,
   priorWindowDays,
   selectRelatedNotes,
   formatContinuityBlock,
+  noteMatchesMessage,
+  workTopics,
 } from "./conversationNotes";
 export type { ConversationNote } from "./conversationNotes";
 
@@ -175,6 +180,8 @@ export type { StarterPrompt } from "./dailyStarters";
 
 export { chatSearchTerms, searchChatRows } from "./chatSearch";
 export type { ChatSearchHit, ChatSearchRow } from "./chatSearch";
+
+export { acceptPortrait, portraitFingerprint } from "./workingPortrait";
 
 export { prepareMemoryReview, shouldReviewMemory, stripPatientMemory } from "./memoryReview";
 export type { MemoryReviewInput } from "./memoryReview";

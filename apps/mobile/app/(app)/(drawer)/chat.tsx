@@ -113,6 +113,7 @@ export default function ChatScreen() {
   const nudgeHydratedRef = useRef(false);
   const scrollOffsetRef = useRef(0);
   const restoreScrollRef = useRef<number | null>(null);
+  const jumpToQuestionRef = useRef(false);
   const didRestoreScrollRef = useRef(false);
   const [showProfilePrompt, setShowProfilePrompt] = useState(false);
   const [isStreakPopupOpen, setIsStreakPopupOpen] = useState(false);
@@ -224,6 +225,7 @@ export default function ChatScreen() {
         });
       }
     }
+    jumpToQuestionRef.current = true;
     setMessages(rebuilt);
   }, []);
 
@@ -711,6 +713,17 @@ export default function ChatScreen() {
             }}
             scrollEventThrottle={32}
             onContentSizeChange={() => {
+              if (jumpToQuestionRef.current) {
+                const visible = messages.filter(
+                  (m) => m.role === "user" || m.content.trim() || m.toolId
+                );
+                const index = visible.findLastIndex((m) => m.role === "user");
+                if (index < 0) return;
+                listRef.current?.scrollToIndex({ index, viewPosition: 0, animated: false });
+                jumpToQuestionRef.current = false;
+                didRestoreScrollRef.current = true;
+                return;
+              }
               if (restoreScrollRef.current != null && messages.length > 0 && !didRestoreScrollRef.current) {
                 listRef.current?.scrollToOffset({ offset: restoreScrollRef.current, animated: false });
                 didRestoreScrollRef.current = true;

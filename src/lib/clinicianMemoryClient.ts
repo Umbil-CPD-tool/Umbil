@@ -268,3 +268,23 @@ export const reportOutputEdit = async (
   }
   return response.json();
 };
+
+export const getMyPortrait = async (): Promise<string> => {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from("clinician_portraits")
+    .select("body, status")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error || !data || data.status !== "active") return "";
+  return String(data.body ?? "");
+};
+
+export const dismissMyPortrait = async (): Promise<void> => {
+  const userId = await requireUserId();
+  const { error } = await supabase
+    .from("clinician_portraits")
+    .update({ status: "dismissed", updated_at: new Date().toISOString() })
+    .eq("user_id", userId);
+  if (error) throw new Error("Could not remove that.");
+};
