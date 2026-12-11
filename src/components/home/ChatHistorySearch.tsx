@@ -76,11 +76,12 @@ export const ChatHistorySearch = ({ open, onClose, onOpenChat }: ChatHistorySear
         </div>
         <input
           ref={inputRef}
-          className="form-control"
+          className="form-control chat-search-input"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search by word, for example editorial or empagliflozin"
           aria-label="Search your chats"
+          autoFocus
         />
         <div className="chat-search-results">
           {searching ? <p className="chat-search-empty">Searching…</p> : null}
@@ -108,7 +109,7 @@ export const ChatHistorySearch = ({ open, onClose, onOpenChat }: ChatHistorySear
         .chat-search-backdrop {
           position: fixed;
           inset: 0;
-          z-index: 80;
+          z-index: 1200;
           background: rgba(0, 0, 0, 0.55);
           display: flex;
           align-items: flex-start;
@@ -118,17 +119,20 @@ export const ChatHistorySearch = ({ open, onClose, onOpenChat }: ChatHistorySear
         .chat-search-modal {
           width: min(560px, 100%);
           max-height: min(70vh, 640px);
-          overflow: auto;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
           background: var(--umbil-surface);
           color: var(--umbil-text);
           border: 1px solid var(--umbil-card-border);
           border-radius: 12px;
           padding: 16px;
         }
-        .chat-search-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .chat-search-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-shrink: 0; }
         .chat-search-header h2 { margin: 0; font-size: 1.1rem; }
         .chat-search-close { background: none; border: none; color: var(--umbil-text); font-size: 1.5rem; cursor: pointer; line-height: 1; }
-        .chat-search-results { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+        .chat-search-input { flex-shrink: 0; }
+        .chat-search-results { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 0; }
         .chat-search-empty { color: var(--umbil-muted); margin: 8px 0; }
         .chat-search-hit {
           text-align: left;

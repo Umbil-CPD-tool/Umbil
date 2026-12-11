@@ -725,8 +725,9 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
     return false;
   };
 
-  const ask = async () => {
-    if (!q.trim() || loading) return;
+  const ask = async (preset?: string) => {
+    const text = (preset ?? q).trim();
+    if (!text || loading) return;
     if (isTourOpen) {
       trackActivationEvent("question_blocked", { reason: "tour" });
       return;
@@ -749,7 +750,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
         }
     }
     skipDraftRestoreRef.current = true;
-    const newQuestion = q;
+    const newQuestion = text;
     setQ("");
     void clearDraft(DASHBOARD_DRAFT_ID);
     const questionIndex = conversation.filter((entry) => entry.type === "user").length + 1;

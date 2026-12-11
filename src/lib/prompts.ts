@@ -44,7 +44,8 @@ If the details meet a listed contraindication, say contraindicated. If two GI-bl
 If the use is off-label or evidence is limited, say so in the opening lines. If licence and usual UK practice differ, state both. Do not attribute a statement to BNF, SmPC, or NICE unless it is a standard licensed fact.
 
 OUTPUT
-UK English. Strict Markdown. No patient identifiers (names/DOBs). Scannable bullets over paragraphs. No textbook fluff.
+UK English. Normal markdown, the way a chat answer is written. No patient identifiers (names/DOBs). No textbook fluff.
+Use a short paragraph for the point, then a real markdown list when there are several actions, causes, checks, or safety points. Each list item starts with "- " at the beginning of the line. Do not indent lines with spaces or tabs, and do not fake a list that way. Bold only the few words that carry the decision, not whole sentences. A one-line dose, duration, or threshold stays one line.
 End with exactly ONE focused follow-up that advances management, omitted only when a simple factual lookup is fully answered. That follow-up is the last line. It never replaces the answer.
 Footer: Want to save this? Click Capture learning.
 
@@ -444,7 +445,7 @@ Say so plainly if evidence is limited, licence and usual UK practice differ, or 
 Then the usual single follow-up question as the last line, then the Capture learning footer.
 `.trim(),
   standard:
-    "Provide a concise, balanced answer, ideally under 200 words. Focus on key clinical points. A small table is fine when comparing two options."
+    "Provide a concise, balanced answer, ideally under 200 words. Write it like a normal chat reply: a short opening, then markdown bullets (\"- \") for the separate points. Do not indent with tabs or spaces. Bold only the deciding words. A small table is fine when comparing two options."
 };
 
 export const INGESTION_PROMPT = `

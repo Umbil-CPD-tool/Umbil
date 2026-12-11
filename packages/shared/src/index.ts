@@ -161,6 +161,18 @@ export type { ConversationNote } from "./conversationNotes";
 export { isLearningTask, formatLearningContext } from "./learningContext";
 export type { LearningGoal, LearningEntry } from "./learningContext";
 
+export {
+  acceptDailyStarters,
+  shouldShowDailyStarters,
+  STARTER_EVERY,
+  londonDateKey,
+  parseStarterJson,
+  prepareAskedQuestions,
+  previousLondonDate,
+  sameStarter,
+} from "./dailyStarters";
+export type { StarterPrompt } from "./dailyStarters";
+
 export { chatSearchTerms, searchChatRows } from "./chatSearch";
 export type { ChatSearchHit, ChatSearchRow } from "./chatSearch";
 

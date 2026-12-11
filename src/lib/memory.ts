@@ -21,15 +21,11 @@ const openai = process.env.OPENAI_API_KEY
   ? createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
   : null;
 
-// Memory runs after the answer, so a stronger model does not delay the reply.
-// OpenAI is the same family as Ask. MEMORY_MODEL overrides the id. A Together
-// slug (it contains "/") stays on Together. Set MEMORY_PROVIDER=together to force GLM.
+// Memory is a short JSON decision after the answer, not a clinical reply.
+// GLM-5.3-Flash is enough. Ask still uses the OpenAI key for the answer itself.
+// Set MEMORY_PROVIDER=openai only if you deliberately want that key for memory too.
 const explicitMemoryModel = process.env.MEMORY_MODEL?.trim();
-const explicitIsTogether = Boolean(explicitMemoryModel?.includes("/"));
-const useOpenAIMemory =
-  Boolean(openai) &&
-  process.env.MEMORY_PROVIDER !== "together" &&
-  !explicitIsTogether;
+const useOpenAIMemory = process.env.MEMORY_PROVIDER === "openai" && Boolean(openai);
 
 export const MEMORY_MODEL = explicitMemoryModel
   || (useOpenAIMemory ? "gpt-5.6-luna" : "zai-org/GLM-5.3-Flash");
@@ -57,7 +53,7 @@ const generateCandidate = async (review: string): Promise<MemoryCandidate | null
   const model = useOpenAIMemory && openai
     ? openai(MEMORY_MODEL)
     : together
-      ? together(explicitIsTogether ? MEMORY_MODEL : "zai-org/GLM-5.3-Flash")
+      ? together(MEMORY_MODEL)
       : null;
   if (!model) return null;
 

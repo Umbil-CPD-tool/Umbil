@@ -519,8 +519,8 @@ export default function ChatScreen() {
     return hitAskLimit && !styleOverride;
   };
 
-  const send = async () => {
-    const text = input.trim();
+  const send = async (preset?: string) => {
+    const text = (preset ?? input).trim();
     if (!text || streaming) return;
     if (await allowanceUsedUp("questions")) {
       showLimitReached("questions");
@@ -613,6 +613,8 @@ export default function ChatScreen() {
         value={input}
         onChangeText={setInput}
         onSend={() => void send()}
+        showPromptChips={empty}
+        onPrompt={(question) => void send(question)}
         loading={streaming}
         answerStyle={answerStyle}
         onAnswerStyleChange={setAnswerStyle}

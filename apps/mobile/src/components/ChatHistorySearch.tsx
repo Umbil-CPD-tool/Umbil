@@ -73,7 +73,7 @@ export const ChatHistorySearch = ({ open, onClose, onOpenChat }: ChatHistorySear
             maxHeight: "80%",
           }}
         >
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexShrink: 0 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 18, color: colors.text }}>Search chats</Text>
             <Pressable onPress={onClose} accessibilityLabel="Close search">
               <Text style={{ color: colors.text, fontSize: 22 }}>×</Text>

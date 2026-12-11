@@ -6,8 +6,10 @@ import {
   applySuggestedAction,
   suggestClinicalActions,
   type AnswerStyle,
+  type StarterPrompt,
   type SuggestedActionId,
 } from "@umbil/shared";
+import { supabase } from "@/lib/supabase";
 import { TOOLS_CONFIG } from "@/lib/tools/config";
 import type { ChatToolId } from "@/lib/tools/types";
 import { AllowanceHint } from "@/components/AllowanceHint";
@@ -101,7 +103,8 @@ export const AnswerStyleDropdown: React.FC<{ currentStyle: AnswerStyle; onStyleC
 export type SearchInputAreaProps = {
   q: string;
   setQ: (val: string) => void;
-  ask: () => void;
+  ask: (preset?: string) => void;
+  showPromptChips?: boolean;
   loading: boolean;
   isTourOpen: boolean;
   isRecording: boolean;
@@ -120,10 +123,30 @@ export const SearchInputArea = ({
   q, setQ, ask, loading, isTourOpen, 
   isRecording, isTranscribing, handleMicClick, answerStyle, 
   setAnswerStyle, onToolSelect, handleTourStepChange, onQuestionsUsedUp,
-  onComposerFocus, focusSignal = 0,
+  onComposerFocus, focusSignal = 0, showPromptChips = false,
 }: SearchInputAreaProps) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [dailyPrompts, setDailyPrompts] = useState<StarterPrompt[]>([]);
   const dictationBusy = isRecording || isTranscribing;
+
+  useEffect(() => {
+    if (!showPromptChips) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      const response = await fetch("/api/starters", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
+      const body = (await response.json()) as { prompts?: StarterPrompt[] };
+      if (!cancelled) setDailyPrompts(Array.isArray(body.prompts) ? body.prompts : []);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showPromptChips]);
   const suggestions = useMemo(
     () => (isTourOpen || dictationBusy ? [] : suggestClinicalActions(q)),
     [isTourOpen, dictationBusy, q]
@@ -246,6 +269,22 @@ export const SearchInputArea = ({
         </div>
       </div>
       </div>
+      {showPromptChips && !q.trim() && suggestions.length === 0 && dailyPrompts.length > 0 && (
+        <div className="starter-prompts" role="group" aria-label="Suggested questions">
+          {dailyPrompts.map((prompt) => (
+            <button
+              key={prompt.question}
+              type="button"
+              className="starter-prompt"
+              disabled={loading}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => ask(prompt.question)}
+            >
+              {prompt.question}
+            </button>
+          ))}
+        </div>
+      )}
       <AllowanceHint kind="questions" onUsedUp={onQuestionsUsedUp} />
     </div>
   );
