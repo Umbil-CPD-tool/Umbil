@@ -4,7 +4,7 @@ export { isUkAcademicEmail };
 
 /**
  * Automatic .ac.uk Pro unlocks are retired.
- * A confirmed university email no longer writes is_pro. Student access is the £4.99 plan.
+ * Student access is the £4.99 plan. A university email does not set is_pro.
  */
 export const ensureStudentPro = async (
   _userId: string,

@@ -1,26 +1,36 @@
 // src/lib/memory.ts
 import { generateText } from "ai";
+import { createOpenAI } from "@ai-sdk/openai";
 import { createTogetherAI } from "@ai-sdk/togetherai";
 import { supabaseService } from "@/lib/supabaseService";
 import { SYSTEM_PROMPTS } from "@/lib/prompts";
+import { loadClinicianMemory, syncConsolidatedMemory } from "@/lib/clinicianMemories";
 import {
   MemoryCandidate,
   MemorySkipReason,
-  hasSelfReferenceSignal,
   parseMemoryResponse,
   extractDirectUserFacts,
   mergeMemoryFacts,
-  truncateMessage,
   validateMemoryCandidate,
 } from "@/lib/memoryRules";
+import { prepareMemoryReview, shouldReviewMemory, stripPatientMemory, type MemoryReviewInput } from "@umbil/shared";
 
-const API_KEY = process.env.TOGETHER_API_KEY!;
-const together = createTogetherAI({ apiKey: API_KEY });
+const togetherKey = process.env.TOGETHER_API_KEY;
+const together = togetherKey ? createTogetherAI({ apiKey: togetherKey }) : null;
+const openai = process.env.OPENAI_API_KEY
+  ? createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
 
-// Must be a model Together actually serves serverless. Qwen2.5-7B-Instruct-Turbo went
-// dedicated-only and every consolidation silently failed, so memory stopped saving entirely.
-// Override with MEMORY_MODEL if this one is ever retired too.
-export const MEMORY_MODEL = process.env.MEMORY_MODEL || "zai-org/GLM-5.3-Flash";
+// Memory is a short JSON decision after the answer, not a clinical reply.
+// GLM-5.3-Flash is enough. Ask still uses the OpenAI key for the answer itself.
+// Set MEMORY_PROVIDER=openai only if you deliberately want that key for memory too.
+const explicitMemoryModel = process.env.MEMORY_MODEL?.trim();
+const useOpenAIMemory = process.env.MEMORY_PROVIDER === "openai" && Boolean(openai);
+
+export const MEMORY_MODEL = explicitMemoryModel
+  || (useOpenAIMemory ? "gpt-5.6-luna" : "zai-org/GLM-5.3-Flash");
+
+export type MemoryTurnContext = Pick<MemoryReviewInput, "previousKind" | "previousExcerpt">;
 
 const RETRY_NUDGE =
   'Your previous reply was not valid JSON. Reply again with the JSON object only — no prose, no markdown fences. Schema: {"reasoning": string, "memory": string, "update_required": boolean}';
@@ -33,32 +43,33 @@ export type MemoryOutcome =
     }
   | { status: "failed"; reason: "profile_read_failed" | "model_error" | "write_failed" | "unexpected_error" };
 
-const buildMessages = (currentMemory: string | null, message: string) => [
+const buildMessages = (review: string) => [
   { role: "system" as const, content: SYSTEM_PROMPTS.MEMORY_CONSOLIDATOR },
-  {
-    role: "user" as const,
-    content: `CURRENT MEMORY:\n${currentMemory || "None"}\n\nNEW USER MESSAGE:\n"${message}"`,
-  },
+  { role: "user" as const, content: review },
 ];
 
 /** One retry with a stricter nudge — a single malformed reply used to lose the update outright. */
-const generateCandidate = async (
-  currentMemory: string | null,
-  message: string
-): Promise<MemoryCandidate | null> => {
-  const base = buildMessages(currentMemory, message);
+const generateCandidate = async (review: string): Promise<MemoryCandidate | null> => {
+  const model = useOpenAIMemory && openai
+    ? openai(MEMORY_MODEL)
+    : together
+      ? together(MEMORY_MODEL)
+      : null;
+  if (!model) return null;
+
+  const base = buildMessages(review);
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const messages = attempt === 0 ? base : [...base, { role: "user" as const, content: RETRY_NUDGE }];
 
     const { text } = await generateText({
-      model: together(MEMORY_MODEL),
+      model,
       messages,
       temperature: attempt === 0 ? 0.1 : 0,
       maxOutputTokens: 1024,
-      providerOptions: {
-        togetherai: { reasoningEffort: "low" },
-      },
+      providerOptions: useOpenAIMemory
+        ? { openai: { reasoningEffort: "low" } }
+        : { togetherai: { reasoningEffort: "low" } },
     });
 
     const parsed = parseMemoryResponse(text);
@@ -78,14 +89,15 @@ const generateCandidate = async (
 export async function updateMemory(
   userId: string | null,
   lastUserMessage: string,
-  knownMemory?: { found: false } | { found: true; currentMemory: string | null }
+  knownMemory?: { found: false } | { found: true; currentMemory: string | null },
+  context?: MemoryTurnContext
 ): Promise<MemoryOutcome> {
   if (!userId || !lastUserMessage?.trim()) {
     console.log("[Umbil Memory] Skipped: No userId or message.");
     return { status: "skipped", reason: "missing_input" };
   }
 
-  if (!hasSelfReferenceSignal(lastUserMessage)) {
+  if (!shouldReviewMemory(lastUserMessage)) {
     return { status: "skipped", reason: "no_self_reference" };
   }
 
@@ -114,12 +126,27 @@ export async function updateMemory(
         return { status: "skipped", reason: "no_profile_row" };
       }
 
-      currentMemory = profile.custom_instructions ?? null;
+      try {
+        const loaded = await loadClinicianMemory(userId, profile.custom_instructions ?? null);
+        currentMemory = loaded.text;
+      } catch (loadError) {
+        console.error("[Umbil Memory] Memory list read failed:", loadError);
+        currentMemory = profile.custom_instructions ?? null;
+      }
     }
 
     let candidate: MemoryCandidate | null = null;
     try {
-      candidate = await generateCandidate(currentMemory, truncateMessage(lastUserMessage));
+      const review = prepareMemoryReview({
+        currentMemory,
+        userMessage: lastUserMessage,
+        previousKind: context?.previousKind,
+        previousExcerpt: context?.previousExcerpt,
+      });
+      candidate = await generateCandidate(review);
+      if (candidate?.memory) {
+        candidate = { ...candidate, memory: stripPatientMemory(candidate.memory) };
+      }
     } catch (modelError) {
       console.error("[Umbil Memory] Consolidator model error:", modelError);
     }
@@ -153,27 +180,13 @@ export async function updateMemory(
       return { status: "skipped", reason: verdict.reason };
     }
 
-    // Optimistic write: only replace the exact value we consolidated from.
-    const baseQuery = supabaseService
-      .from("profiles")
-      .update({ custom_instructions: verdict.memory })
-      .eq("id", userId);
-
-    const guardedQuery =
-      currentMemory === null
-        ? baseQuery.is("custom_instructions", null)
-        : baseQuery.eq("custom_instructions", currentMemory);
-
-    const { data: updatedRows, error: writeError } = await guardedQuery.select("id");
-
-    if (writeError) {
-      console.error("[Umbil Memory] DB Update Error:", writeError);
-      return { status: "failed", reason: "write_failed" };
-    }
-
-    if (!updatedRows?.length) {
+    const synced = await syncConsolidatedMemory(userId, currentMemory, verdict.memory);
+    if (synced === "conflict") {
       console.log(`[Umbil Memory] Write skipped for user ${userId}: memory changed elsewhere.`);
       return { status: "skipped", reason: "write_conflict" };
+    }
+    if (synced !== "saved") {
+      return { status: "failed", reason: "write_failed" };
     }
 
     console.log(`[Umbil Memory] Successfully updated for user ${userId}`);

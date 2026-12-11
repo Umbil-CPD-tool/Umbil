@@ -2,7 +2,7 @@
 "use client";
 
 import { Lock, UserPlus, X } from "lucide-react";
-import { FREE_CPD_LIMIT, FREE_QUESTION_LIMIT, FREE_TOOL_LIMIT, GUEST_QUESTION_LIMIT } from "@umbil/shared";
+import { FREE_CPD_LIMIT, FREE_TOOL_LIMIT, GUEST_QUESTION_LIMIT } from "@umbil/shared";
 import { StudentProNote } from "@/components/StudentProNote";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -10,9 +10,10 @@ import { useEffect } from "react";
 type GuestLimitModalProps = {
   isOpen: boolean;
   onClose: () => void;
+  onSignUp?: () => void;
 };
 
-export default function GuestLimitModal({ isOpen, onClose }: GuestLimitModalProps) {
+export default function GuestLimitModal({ isOpen, onClose, onSignUp }: GuestLimitModalProps) {
   const router = useRouter();
 
   // Prevent background scrolling when modal is open
@@ -48,17 +49,20 @@ export default function GuestLimitModal({ isOpen, onClose }: GuestLimitModalProp
           </h3>
           
           <p className="text-[var(--umbil-muted)] mb-3 leading-relaxed">
-            Visitors can ask {GUEST_QUESTION_LIMIT} questions. A free account includes {FREE_QUESTION_LIMIT} questions, {FREE_TOOL_LIMIT} clinical tool, and {FREE_CPD_LIMIT} learning log each month.
+            Visitors can ask {GUEST_QUESTION_LIMIT} questions. A free account includes unlimited questions, plus {FREE_TOOL_LIMIT} clinical tool and {FREE_CPD_LIMIT} learning log each month.
           </p>
           <StudentProNote signedIn={false} onNavigate={onClose} />
 
           <div className="flex flex-col gap-4">
             <button
-              onClick={() => router.push('/auth?mode=signup')}
+              onClick={() => {
+                onSignUp?.();
+                router.push("/auth?mode=signup");
+              }}
               className="w-full py-4 px-4 bg-[var(--umbil-brand-teal)] text-[#083344] rounded-xl font-bold text-lg transition-all hover:brightness-95 flex items-center justify-center gap-2"
             >
               <UserPlus className="w-5 h-5" />
-              Sign In / Sign Up
+              Create a free account
             </button>
           </div>
         </div>

@@ -79,7 +79,7 @@ const authHeaders = async (extra: Record<string, string> = {}) => {
 };
 
 export async function streamAsk(params: {
-  messages: { role: "user" | "assistant"; content: string }[];
+  messages: { role: "user" | "assistant"; content: string; toolId?: string }[];
   profile: Profile | null;
   answerStyle: AnswerStyle;
   conversationId: string | null;

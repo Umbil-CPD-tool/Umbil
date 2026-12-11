@@ -10,6 +10,7 @@ import type { ChatToolId } from "@/lib/tools/types";
 import { supabase } from "@/lib/supabase";
 import { ENABLE_OFFICIAL_GUIDANCE, type OfficialGuidanceLink } from "@/lib/officialGuidance";
 import { STUDENT_PRO_OFFER } from "@umbil/shared";
+import { reportOutputEdit } from "@/lib/clinicianMemoryClient";
 
 export type ConversationEntry = {
   type: "user" | "umbil";
@@ -161,7 +162,7 @@ export const MessageBubble = ({
   };
 
   return (
-    <div id={highlightId} className={className}>
+    <div id={highlightId || `chat-msg-${index}`} className={className}>
       <div id={`msg-content-${index}`}>
         {hasToolCall && entry.toolCall ? (
           <ToolResultCard
@@ -176,6 +177,7 @@ export const MessageBubble = ({
             recentLanguages={recentLanguages}
             onTranslate={handleTranslate}
             onToast={onToast}
+            originalOutput={entry.toolCall.output}
             triageMeta={triageMeta}
           />
         ) : isUmbil ? (
@@ -208,7 +210,16 @@ export const MessageBubble = ({
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
             Share
           </button>
-          <button className="action-button" onClick={() => onSmartCopy(index)} title="Copy this message">
+          <button className="action-button" onClick={() => {
+            if (entry.toolCall && localOutput.trim() && localOutput !== entry.toolCall.output) {
+              void reportOutputEdit(entry.toolCall.output, localOutput, entry.toolCall.id).then((result) => {
+                if (result.promoted && result.body) {
+                  onToast?.(`Umbil will remember: ${result.body} You can delete it on Profile.`);
+                }
+              });
+            }
+            onSmartCopy(index);
+          }} title="Copy this message">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
             Copy
           </button>

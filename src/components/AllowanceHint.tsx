@@ -37,7 +37,7 @@ export const allowanceUsedUp = async (kind: AllowanceKind): Promise<boolean> => 
   try {
     const data = snapshot ?? (await loadAllowance());
     if (data) snapshot = data;
-    if (!data || data.unlimited) return false;
+    if (!data || data.unlimited || kind === "questions") return false;
     return data[kind].remaining <= 0;
   } catch {
     return false;
@@ -93,7 +93,7 @@ type AllowanceHintProps = {
 
 export const AllowanceHint = ({ kind, align = "center", onUsedUp }: AllowanceHintProps) => {
   const data = useAllowance();
-  if (!data || data.unlimited) return null;
+  if (!data || data.unlimited || kind === "questions") return null;
   const remaining = data[kind].remaining;
   const label = allowanceHint(kind, remaining);
   const alignClass = align === "center" ? "text-center" : "text-left";

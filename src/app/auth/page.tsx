@@ -4,7 +4,12 @@
 import { useEffect, useState, Suspense } from "react";
 import { supabase } from "@/lib/supabase";
 import { acquisitionAuthMetadata, readAcquisition } from "@/lib/acquisition";
+import { isActivationDeviceId } from "@/lib/analytics/activationEvents";
+import { trackActivationEvent } from "@/lib/analytics/trackActivationClient";
+import { peekPendingQuestion } from "@/lib/pendingQuestion";
 import { safeInternalPath } from "@/lib/security";
+import { getDeviceId } from "@/lib/store/usage";
+import { STUDENT_PRO_OFFER } from "@umbil/shared";
 import {
   signupMetadataFromClinicalProfile,
   validateSignupClinicalProfile,
@@ -41,6 +46,12 @@ function AuthContent() {
   
   // --- Cooldown State ---
   const [cooldown, setCooldown] = useState(0);
+  const savedQuestion = showVerify ? peekPendingQuestion() : null;
+
+  useEffect(() => {
+    if (mode !== "signUp" || showVerify) return;
+    trackActivationEvent("signup_form_opened");
+  }, [mode, showVerify]);
 
   // Only same-origin relative paths (next or redirect, e.g. /settings, /pro)
   const redirectTarget = safeInternalPath(
@@ -132,6 +143,7 @@ function AuthContent() {
         nation,
         workplace_setting: workplaceSetting,
       });
+      const deviceId = getDeviceId();
       const { error: signUpError } = await supabase.auth.signUp({
         email,
         password,
@@ -140,6 +152,7 @@ function AuthContent() {
           data: {
             full_name: fullName.trim(), 
             ...clinical,
+            ...(isActivationDeviceId(deviceId) ? { activation_device_id: deviceId } : {}),
             ...(acquisition ? acquisitionAuthMetadata(acquisition) : {}),
           },
         },
@@ -147,6 +160,7 @@ function AuthContent() {
       error = signUpError;
 
       if (!signUpError) {
+        trackActivationEvent("signup_submitted");
         setVerifyType("signup");
         setShowVerify(true);
         setMsg("✅ Account created! Please check your email for the 6-digit code.");
@@ -264,6 +278,7 @@ function AuthContent() {
       setSending(false);
       setMsg(`⚠️ ${error.message}`);
     } else {
+      if (verifyType === "signup") trackActivationEvent("signup_verified");
       setMsg("✅ Verified! Signing you in...");
       // onAuthStateChange will handle the redirect
     }
@@ -290,6 +305,11 @@ function AuthContent() {
                 <span style={{ fontSize: '0.85rem', color: 'var(--umbil-brand-teal)' }}>
                   (Please check your Junk folder if it doesn't appear)
                 </span>
+                {savedQuestion ? (
+                  <p style={{ margin: "12px 0 0", fontSize: "0.9rem", lineHeight: 1.45 }}>
+                    Your question is saved on this browser. Enter the code and it will be waiting in the ask box.
+                  </p>
+                ) : null}
               </div>
 
               <div className="form-group">
@@ -328,7 +348,7 @@ function AuthContent() {
                   onClick={handleVerifyOtp}
                   disabled={sending || otp.length < 6}
                 >
-                  {sending ? "Verifying..." : "Verify Code"}
+                  {sending ? "Verifying..." : savedQuestion ? "Continue to my question" : "Verify Code"}
                 </button>
               </div>
             </>
@@ -337,7 +357,7 @@ function AuthContent() {
               {!isForgot && (
                 <div style={{ margin: "12px 0", opacity: 0.8, textAlign: "center" }}>
                   {mode === "signUp"
-                    ? "Students: sign up with your .ac.uk email and Pro is included."
+                    ? STUDENT_PRO_OFFER
                     : "Continue with your email and password"}
                 </div>
               )}

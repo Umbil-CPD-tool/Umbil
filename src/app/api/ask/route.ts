@@ -6,7 +6,11 @@ import { streamText } from "ai";
 import { tavily } from "@tavily/core";
 import { resolveAskChatModel, resolveAskReasoningEffort } from "@/lib/askLlm";
 import { SYSTEM_PROMPTS, STYLE_MODIFIERS } from "@/lib/prompts";
-import { updateMemory } from "@/lib/memory"; 
+import { updateMemory } from "@/lib/memory";
+import { loadClinicianMemory } from "@/lib/clinicianMemories";
+import { loadContinuityBlock, saveConversationTurn } from "@/lib/conversationMemory";
+import { loadLearningPrompt } from "@/lib/learningMemory";
+import { recordStyleSignal } from "@/lib/memorySignals"; 
 import { getLocalContext, getAcademicContext } from "@/lib/rag";
 import { buildTriageTemplateInjection } from "@/lib/digital-triage";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
@@ -20,14 +24,16 @@ import {
   expireComplimentaryIfNeeded,
   noticeFromRow,
 } from "@/lib/billing/complimentary";
-import { trackPooledQuestions } from "@/lib/usage/questionPool";
 import { CHAT_TOOL_IDS, type ChatToolId } from "@/lib/tools/types";
 import { CORS_HEADERS, corsPreflight, withCors } from "@/lib/cors";
 import {
-  FREE_QUESTION_LIMIT,
   GUEST_QUESTION_LIMIT,
-  QUESTION_USAGE_FEATURE,
   STUDENT_PRO_OFFER,
+  correctionToCount,
+  formatUserMemoryPrompt,
+  isLearningTask,
+  revisionBrief,
+  scopeStyleSignal,
 } from "@umbil/shared";
 import {
   ENABLE_OFFICIAL_GUIDANCE,
@@ -42,7 +48,7 @@ import { lookupCuratedOfficialGuidance } from "@/lib/officialGuidanceMap";
 import { loadOfficialGuidanceOverlay } from "@/lib/officialGuidanceOverlay";
 import { buildClinicianPromptBlock, formatClinicianSignOff } from "@/lib/clinicalProfile";
 
-type ClientMessage = { role: "user" | "assistant"; content: string };
+type ClientMessage = { role: "user" | "assistant"; content: string; toolId?: string | null };
 type AnswerStyle = "clinic" | "standard" | "deepDive";
 type ToolIntent = ChatToolId;
 type TrustedProfile = {
@@ -118,7 +124,7 @@ const TAVILY_API_KEY = process.env.TAVILY_API_KEY!;
 const ENABLE_CHAT_RAG = process.env.ENABLE_CHAT_RAG === "true";
 
 /** Keep recent turns only — long histories inflate TTFT. */
-const MAX_HISTORY_MESSAGES = 6;
+const MAX_HISTORY_MESSAGES = 12;
 
 const TOOL_INTENTS: ToolIntent[] = [...CHAT_TOOL_IDS];
 
@@ -187,6 +193,9 @@ const getStyleModifier = (style?: AnswerStyle | null): string => {
 function isToolIntent(intent: AskIntent): intent is ToolIntent {
   return TOOL_INTENTS.includes(intent as ToolIntent);
 }
+
+const asChatToolId = (value: unknown): ChatToolId | null =>
+  typeof value === "string" && TOOL_INTENTS.includes(value as ToolIntent) ? (value as ChatToolId) : null;
 
 /**
  * Fast keyword match first. If that is standard but the message still looks like a
@@ -280,7 +289,7 @@ export async function POST(req: NextRequest) {
           period: "monthly",
         });
         return NextResponse.json(
-          { error: `You've used the ${GUEST_QUESTION_LIMIT} free questions for visitors. Create a free account for ${FREE_QUESTION_LIMIT} questions a month. ${STUDENT_PRO_OFFER}` },
+          { error: `You've used the ${GUEST_QUESTION_LIMIT} free questions for visitors. Create a free account to keep asking. ${STUDENT_PRO_OFFER}` },
           { status: 429, headers: CORS_HEADERS }
         );
       }
@@ -297,43 +306,47 @@ export async function POST(req: NextRequest) {
 
     const latestUserMessage = messages[messages.length - 1];
     const userContent = latestUserMessage.content;
+    const styleCorrection = correctionToCount(userContent);
+    const previousDraft = [...messages]
+      .slice(0, -1)
+      .reverse()
+      .find((message) => message.role === "assistant" && message.content.trim().length >= 80) ?? null;
+    const revisionTool = styleCorrection && previousDraft ? asChatToolId(previousDraft.toolId) : null;
+    const countedSignal = styleCorrection ? scopeStyleSignal(styleCorrection, revisionTool) : null;
+    const revisingDraft = Boolean(styleCorrection && previousDraft);
 
-    const [trustedProfile, intent] = await Promise.all([
-      userId ? loadTrustedProfile(userId) : Promise.resolve(EMPTY_PROFILE),
-      resolveIntent(userContent),
+    const profilePromise = userId ? loadTrustedProfile(userId) : Promise.resolve(EMPTY_PROFILE);
+    const [trustedProfile, memoryText, intent, continuityBlock, learningBlock] = await Promise.all([
+      profilePromise,
+      profilePromise.then(async (profile) => {
+        if (!userId || !profile.found) return null;
+        try {
+          const loaded = await loadClinicianMemory(userId, profile.custom_instructions);
+          return loaded.text;
+        } catch (loadError) {
+          console.error("[Umbil Memory] Memory list read failed:", loadError);
+          return profile.custom_instructions;
+        }
+      }),
+      revisionTool ? Promise.resolve(revisionTool) : resolveIntent(userContent),
+      userId
+        ? loadContinuityBlock(userId, typeof conversationId === "string" ? conversationId : null, userContent).catch((error) => {
+            console.error("[Umbil Memory] Continuity load failed:", error);
+            return "";
+          })
+        : Promise.resolve(""),
+      userId && isLearningTask(userContent)
+        ? loadLearningPrompt(userId).catch((error) => {
+            console.error("[Umbil Memory] Learning context failed:", error);
+            return "";
+          })
+        : Promise.resolve(""),
     ]);
     const toolMode = isToolIntent(intent);
     const captureMode = intent === "capture_learning";
     const recentMessages: ClientMessage[] = messages.slice(-MAX_HISTORY_MESSAGES);
 
-    if (userId && !toolMode && !captureMode) {
-      const isAllowed = await trackPooledQuestions(
-        userId,
-        {
-          is_pro: trustedProfile.is_pro,
-          subscription_status: trustedProfile.subscription_status,
-        },
-        supabaseService
-      );
-      if (!isAllowed) {
-        await recordConversionEvent({
-          userId,
-          eventType: "limit_reached",
-          surface: "question",
-          feature: QUESTION_USAGE_FEATURE,
-          source: "ask",
-          channel: channelFromHeader(req.headers.get("x-umbil-channel")),
-          grade: trustedProfile.grade,
-          limit: FREE_QUESTION_LIMIT,
-          period: "monthly",
-        });
-        return NextResponse.json(
-          { error: "LIMIT_REACHED", feature: "clinical questions" },
-          { status: 403, headers: CORS_HEADERS }
-        );
-      }
-    }
-
+    // Signed-in questions are not capped. Tools and learning logs still are.
     // Persistence has to outlive the response stream. Vercel can freeze the invocation the
     // moment the stream closes, which silently dropped chat history and memory writes, so the
     // work is handed to after() instead of being awaited behind a closed controller.
@@ -384,11 +397,9 @@ export async function POST(req: NextRequest) {
           }
 
           const clinicianBlock = buildClinicianPromptBlock(trustedProfile);
-          const customInstructions = !userId
-              ? `\n\nUSER MEMORY: not signed in — nothing can be saved. Direct them to sign in, then Profile → Memory.\n`
-              : trustedProfile.custom_instructions
-              ? `\n\nUSER MEMORY (Profile → Memory):\n"${trustedProfile.custom_instructions}"\nThe clinician is signed in. If they state a new fact about themselves, tell them it will be added to Profile → Memory. Do not say you cannot update memory.\n`
-              : `\n\nUSER MEMORY: empty. The clinician is signed in. Facts they state about themselves will be saved to Profile → Memory after this reply.\n`;
+          const customInstructions = formatUserMemoryPrompt(memoryText, Boolean(userId));
+          const rememberedWork = [continuityBlock, learningBlock].filter(Boolean).join("\n");
+          const draftNote = revisingDraft && countedSignal ? `\n${revisionBrief(countedSignal)}\n` : "";
 
           let fullSystemPrompt: string;
           let localContext = "";
@@ -417,6 +428,15 @@ ${TOOL_PROMPT_MAP[intent]}
 ${triageScaffold}
 ${clinicianBlock}
 ${signerNote}
+${customInstructions}
+${rememberedWork}
+${draftNote}
+`.trim();
+          } else if (revisingDraft) {
+            fullSystemPrompt = `
+You revise drafts. You do not answer a new clinical question.
+${draftNote}
+${clinicianBlock}
 ${customInstructions}
 `.trim();
           } else {
@@ -462,6 +482,7 @@ ${answerStyle === "deepDive" ? "" : styleModifier}
 ${prescribingBlock}
 ${clinicianBlock}
 ${customInstructions}
+${rememberedWork}
 ${contextBlock}
 ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
 `.trim();
@@ -470,14 +491,21 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
           // Q&A: OpenAI gpt-5.6-luna when ASK_PROVIDER=openai (default).
           // Tools: Together GLM-5.3-Flash. Flip Q&A back with ASK_PROVIDER=together.
           const askChat = resolveAskChatModel(toolMode);
+          const modelMessages = recentMessages.map((m: ClientMessage) => ({
+            role: m.role,
+            content: m.role === "user" ? sanitizeQuery(m.content) : m.content,
+          }));
+          if (revisingDraft && countedSignal && modelMessages.at(-1)?.role === "user") {
+            modelMessages[modelMessages.length - 1] = {
+              role: "user",
+              content: revisionBrief(countedSignal),
+            };
+          }
           const result = await streamText({
               model: askChat.model,
               messages: [
                   { role: "system", content: fullSystemPrompt },
-                  ...recentMessages.map((m: ClientMessage) => ({
-                      ...m,
-                      content: m.role === "user" ? sanitizeQuery(m.content) : m.content
-                  })),
+                  ...modelMessages,
               ],
               ...(askChat.provider === "together"
                 ? {
@@ -512,7 +540,7 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
           finalAnswer = finalAnswer.replace(/\n?References:[\s\S]*$/i, "").trim();
 
           let guidanceCount = 0;
-          if (ENABLE_OFFICIAL_GUIDANCE && !toolMode && shouldAttachOfficialGuidance(userContent)) {
+          if (ENABLE_OFFICIAL_GUIDANCE && !toolMode && !revisingDraft && shouldAttachOfficialGuidance(userContent)) {
             const overlayEntries = await loadOfficialGuidanceOverlay();
             let guidanceLinks = lookupCuratedOfficialGuidance(
               userContent,
@@ -576,6 +604,7 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
 
               if (!shouldPersistTurn || !userId) return;
 
+              const styleSignal = countedSignal;
               const [historyResult, memoryResult] = await Promise.allSettled([
                   supabaseService.from(HISTORY_TABLE).insert({ 
                       user_id: userId, 
@@ -587,9 +616,23 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
                     userId,
                     latestUserMessage.content,
                     trustedProfile.found
-                      ? { found: true, currentMemory: trustedProfile.custom_instructions }
-                      : { found: false }
+                      ? { found: true, currentMemory: memoryText }
+                      : { found: false },
+                    {
+                      previousKind: revisionTool,
+                      previousExcerpt: previousDraft?.content ?? null,
+                    }
                   ),
+                  typeof conversationId === "string" && conversationId
+                    ? saveConversationTurn(userId, conversationId, latestUserMessage.content, finalAnswer).catch((error) => {
+                        console.error("[Umbil Memory] Conversation note failed:", error);
+                      })
+                    : Promise.resolve(),
+                  styleSignal
+                    ? recordStyleSignal(userId, styleSignal).catch((error) => {
+                        console.error("[Umbil Memory] Correction signal failed:", error);
+                      })
+                    : Promise.resolve(),
               ]);
 
               if (historyResult.status === "rejected") {
@@ -610,7 +653,7 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
               await logAnalytics(userId, "memory_update", {
                   status: memoryOutcome.status,
                   reason: memoryOutcome.status === "saved" ? null : memoryOutcome.reason,
-                  had_memory: Boolean(trustedProfile.custom_instructions),
+                  had_memory: Boolean(memoryText),
                   device_id: deviceId,
               });
             } catch (bgError) {

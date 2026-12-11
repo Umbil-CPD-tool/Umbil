@@ -7,8 +7,8 @@ export const ANSWER_STYLES = [
 export type AnswerStyle = (typeof ANSWER_STYLES)[number]["id"];
 
 /**
- * Kept so older imports still resolve. Enforcement is one shared pool of
- * FREE_QUESTION_LIMIT questions a month, not a separate cap per answer style.
+ * Kept so older imports still resolve. Signed-in questions are not capped,
+ * and there is no separate cap per answer style.
  */
 export const ASK_MODE_LIMITS: Record<AnswerStyle, number> = {
   clinic: 10,

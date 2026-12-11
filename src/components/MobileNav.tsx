@@ -8,6 +8,7 @@ import { getMyProfile, Profile } from "@/lib/profile";
 import { useEffect, useState } from "react";
 import { useCpdStreaks } from "@/hooks/useCpdStreaks"; 
 import { getChatHistory, ChatConversation } from "@/lib/store";
+import { ChatHistorySearch } from "@/components/home/ChatHistorySearch";
 import { BLOG_SEEN_EVENT, hasSeenBlog, markBlogSeen } from "@/lib/blogSeen";
 
 type MobileNavProps = {
@@ -24,6 +25,7 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
   const [profile, setProfile] = useState<Partial<Profile> | null>(null);
   const [history, setHistory] = useState<ChatConversation[]>([]); 
   const [isHistoryExpanded, setIsHistoryExpanded] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [windowWidth, setWindowWidth] = useState(0); 
   const [showBlogNew, setShowBlogNew] = useState(false);
   
@@ -131,9 +133,19 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
                 ))}
             </nav>
 
-            {userEmail && history.length > 0 && (
+            {userEmail && (
                 <div className="history-section">
-                    <div className="section-label">Recent Chats</div>
+                    <div className="history-label-row">
+                      <div className="section-label">Recent Chats</div>
+                      <button
+                        type="button"
+                        className="history-search-btn"
+                        aria-label="Search chats"
+                        onClick={() => setSearchOpen(true)}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                      </button>
+                    </div>
                     <div className="history-list">
                         {visibleHistory.map((item) => (
                             <button key={item.conversation_id} onClick={() => handleHistoryClick(item.conversation_id)} className="history-item">
@@ -150,6 +162,7 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
                              </button>
                         )}
                     </div>
+                    {history.length === 0 ? <p className="history-empty">No chats yet.</p> : null}
                 </div>
             )}
         </div>
@@ -214,6 +227,15 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
         </div>
 
       </div>
+
+      <ChatHistorySearch
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onOpenChat={(id) => {
+          setSearchOpen(false);
+          handleHistoryClick(id);
+        }}
+      />
       
       <style jsx global>{`
         .sidebar { display: flex; flex-direction: column; overflow: hidden; }
@@ -228,6 +250,11 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
         .streak-display-sidebar:hover { background-color: var(--umbil-divider); }
         .streak-display-sidebar.faded-streak { opacity: 0.6; }
         .history-section { margin-top: 0px; padding-top: 12px; border-top: 1px solid var(--umbil-divider); }
+        .history-label-row { display: flex; align-items: center; justify-content: space-between; padding-right: 8px; }
+        .history-label-row .section-label { margin-bottom: 0; }
+        .history-search-btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; border-radius: 8px; background: transparent; color: var(--umbil-muted); cursor: pointer; }
+        .history-search-btn:hover { background: var(--umbil-hover-bg); color: var(--umbil-text); }
+        .history-empty { color: var(--umbil-muted); font-size: 0.85rem; padding: 8px 12px; margin: 0; }
         .section-label { font-size: 0.75rem; fontWeight: 700; color: var(--umbil-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; padding-left: 12px; }
         .history-list { display: flex; flex-direction: column; gap: 2px; }
         .history-item { text-align: left; background: none; border: none; padding: 8px 12px; font-size: 0.9rem; color: var(--umbil-text); cursor: pointer; width: 100%; transition: background-color 0.2s; border-radius: 6px; overflow: hidden; }

@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import {
   ANSWER_STYLES,
   WORKFLOW_TOOLS,
+  type StarterPrompt,
   activeSuggestedAction,
   applySuggestedAction,
   suggestClinicalActions,
@@ -24,7 +25,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { getWebsiteOrigin } from "@/lib/api";
 import { useDictation } from "@/lib/dictation";
+import { getSupabase } from "@/lib/supabase";
 import { useTheme } from "@/providers/ThemeProvider";
 import { radii, spacing, type ColorPalette } from "@/theme/colors";
 import { fonts } from "@/theme/typography";
@@ -33,6 +36,8 @@ type AskBarProps = {
   value: string;
   onChangeText: (text: string) => void;
   onSend: () => void;
+  showPromptChips?: boolean;
+  onPrompt?: (question: string) => void;
   loading?: boolean;
   answerStyle: AnswerStyle;
   onAnswerStyleChange: (style: AnswerStyle) => void;
@@ -43,6 +48,8 @@ export const AskBar = ({
   value,
   onChangeText,
   onSend,
+  showPromptChips = false,
+  onPrompt,
   loading,
   answerStyle,
   onAnswerStyleChange,
@@ -61,6 +68,26 @@ export const AskBar = ({
   const pulseAnim = useRef(new Animated.Value(0)).current;
 
   const dictationBusy = isListening || isTranscribing;
+  const [dailyPrompts, setDailyPrompts] = useState<StarterPrompt[]>([]);
+
+  useEffect(() => {
+    if (!showPromptChips) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await getSupabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      const response = await fetch(`${getWebsiteOrigin()}/api/starters`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
+      const body = (await response.json()) as { prompts?: StarterPrompt[] };
+      if (!cancelled) setDailyPrompts(Array.isArray(body.prompts) ? body.prompts : []);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showPromptChips]);
   const suggestions = useMemo(
     () => (dictationBusy ? [] : suggestClinicalActions(value)),
     [dictationBusy, value]
@@ -244,6 +271,21 @@ export const AskBar = ({
         </View>
       </View>
 
+      {showPromptChips && !value.trim() && suggestions.length === 0 && dailyPrompts.length > 0 && (
+        <View style={styles.starterList}>
+          {dailyPrompts.map((prompt) => (
+            <Pressable
+              key={prompt.question}
+              onPress={() => onPrompt?.(prompt.question)}
+              accessibilityRole="button"
+              accessibilityLabel={prompt.question}
+            >
+              <Text style={styles.starterText}>{prompt.question}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
       <Modal visible={toolsOpen} transparent animationType="fade">
         <Pressable
           style={[
@@ -338,6 +380,19 @@ const makeStyles = (colors: ColorPalette) =>
     },
     suggestions: {
       gap: 6,
+    },
+    starterList: {
+      marginTop: spacing.sm,
+      gap: 4,
+      alignItems: "flex-start",
+    },
+    starterText: {
+      color: colors.textMuted,
+      opacity: 0.75,
+      fontFamily: fonts.regular,
+      fontSize: 14,
+      textAlign: "left",
+      paddingVertical: 4,
     },
     suggestion: {
       borderWidth: 1,

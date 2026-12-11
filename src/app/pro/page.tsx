@@ -277,7 +277,7 @@ export default function ProPage() {
             </div>
             
             <p className="text-[var(--umbil-muted)] text-sm mb-6 leading-relaxed">
-              Enough to try a question, a letter, and a learning note.
+              Unlimited clinical questions. One letter and one learning note each month.
             </p>
             
             <div className="mb-8 flex flex-col">
@@ -302,7 +302,7 @@ export default function ProPage() {
               <ul className="space-y-4">
                 <li className="flex items-start gap-3">
                   <Check className="w-5 h-5 text-[var(--umbil-muted)] flex-shrink-0 mt-0.5" />
-                  <span className="text-[var(--umbil-text)] text-sm font-medium"><strong>10</strong> clinical questions / month, any answer style</span>
+                  <span className="text-[var(--umbil-text)] text-sm font-medium"><strong>Unlimited</strong> clinical questions, any answer style</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <Check className="w-5 h-5 text-[var(--umbil-muted)] flex-shrink-0 mt-0.5" />

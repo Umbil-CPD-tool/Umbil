@@ -36,6 +36,8 @@ import { HomeHero } from "@/components/home/HomeHero";
 import { MessageBubble, ConversationEntry } from "@/components/home/MessageBubble";
 import { performSmartCopy, performShare } from "@/components/home/chatUtils";
 import { splitOfficialGuidance } from "@/lib/officialGuidance";
+import { trackActivationEvent } from "@/lib/analytics/trackActivationClient";
+import { peekPendingQuestion, savePendingQuestion, takePendingQuestion } from "@/lib/pendingQuestion";
 import {
   hasWeeklyActivity,
   isWeekendSummaryWindow,
@@ -55,7 +57,7 @@ const ProfileCompletionModal = dynamic(() => import('@/components/ProfileComplet
 
 // --- Types & Constants ---
 type AskResponse = { answer?: string; error?: string; feature?: string; };
-type ClientMessage = { role: "user" | "assistant"; content: string; };
+type ClientMessage = { role: "user" | "assistant"; content: string; toolId?: string };
 
 const loadingMessages = ["Umbil is thinking...", "Consulting the guidelines...", "Synthesizing clinical data...", "Checking local formularies...", "Almost there...", "Crafting your response..."];
 
@@ -165,6 +167,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
   const [loadingMsg, setLoadingMsg] = useState(loadingMessages[0]);
   const [conversation, setConversation] = useState<ConversationEntry[]>([]);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const jumpToLatestRef = useRef(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -199,6 +202,9 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
   const weeklySummaryCheckedRef = useRef(false);
   const [showProfilePrompt, setShowProfilePrompt] = useState(false);
   const profilePromptCheckedRef = useRef(false);
+  const [focusSignal, setFocusSignal] = useState(0);
+  const composerTrackedRef = useRef(false);
+  const guestBlockTrackedRef = useRef(false);
 
   const [isStreakPopupOpen, setIsStreakPopupOpen] = useState(false);
   const [streakToDisplay, setStreakToDisplay] = useState(0);
@@ -253,9 +259,18 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
         return;
       }
       const savedDraft = await getDraft(DASHBOARD_DRAFT_ID);
+      const pending = peekPendingQuestion();
       if (cancelled) return;
-      if (savedDraft && !skipDraftRestoreRef.current && !qRef.current.trim()) {
-        setQ(savedDraft);
+      if (!skipDraftRestoreRef.current && !qRef.current.trim()) {
+        if (savedDraft) {
+          setQ(savedDraft);
+          if (pending) takePendingQuestion();
+        } else if (pending) {
+          takePendingQuestion();
+          setQ(pending);
+          setToastMessage("Your question is ready. Press enter to ask.");
+          setFocusSignal((current) => current + 1);
+        }
       }
       setDraftHydrated(true);
     };
@@ -270,18 +285,27 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
     const timer = setTimeout(() => {
       if (q.trim()) {
         hadDraftTextRef.current = true;
+        if (!email) savePendingQuestion(q);
         void saveDraft(DASHBOARD_DRAFT_ID, q);
         return;
       }
+      if (!email) savePendingQuestion("");
       if (hadDraftTextRef.current || skipDraftRestoreRef.current) {
         hadDraftTextRef.current = false;
         void clearDraft(DASHBOARD_DRAFT_ID);
       }
     }, 1000);
     return () => clearTimeout(timer);
-  }, [q, isTourOpen, loading, draftHydrated]);
+  }, [q, isTourOpen, loading, draftHydrated, email]);
 
   useEffect(() => { if (email) getMyProfile().then(setProfile); }, [email]);
+
+  useEffect(() => {
+    if (email || typeof window === "undefined") return;
+    const save = () => savePendingQuestion(qRef.current);
+    window.addEventListener("pagehide", save);
+    return () => window.removeEventListener("pagehide", save);
+  }, [email]);
 
   useEffect(() => {
     const isCpdSaved = searchParams.get("cpdSaved") === "true";
@@ -332,6 +356,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
                     if (item.answer) reconstructed.push(parseStoredAnswer(item.answer, item.question));
                 });
                 setConversation(reconstructed);
+                jumpToLatestRef.current = true;
             } else setConversation([]);
             setLoading(false);
         });
@@ -340,9 +365,13 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
     const checkTour = () => {
       const justLoggedIn = sessionStorage.getItem("justLoggedIn") === "true";
       const hasCompletedTour = localStorage.getItem("hasCompletedQuickTour") === "true";
+      const hasPendingQuestion = Boolean(peekPendingQuestion());
+      if (justLoggedIn) sessionStorage.setItem("umbil_defer_profile", "1");
       if (isTour && isForceTour) {
         setIsTourOpen(true);
         setTourStep(0);
+      } else if (hasPendingQuestion) {
+        localStorage.setItem("hasCompletedQuickTour", "true");
       } else if (justLoggedIn && !hasCompletedTour) {
         setShowWelcomeModal(true);
       }
@@ -406,6 +435,10 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
     if (weeklySummaryPending) return;
 
     if (profilePromptCheckedRef.current) return;
+    if (typeof window !== "undefined" && sessionStorage.getItem("umbil_defer_profile") === "1") {
+      profilePromptCheckedRef.current = true;
+      return;
+    }
 
     let cancelled = false;
     const timer = setTimeout(async () => {
@@ -457,6 +490,22 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
     }
   };
 
+  const scrollLastQuestionToTop = () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    let lastUser = -1;
+    conversation.forEach((entry, index) => {
+      if (entry.type === "user") lastUser = index;
+    });
+    const question = lastUser >= 0 ? document.getElementById(`chat-msg-${lastUser}`) : null;
+    if (!question) {
+      messagesEndRef.current?.scrollIntoView({ block: "end", behavior: "auto" });
+      return;
+    }
+    const top = question.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    container.scrollTop = Math.max(0, top - 16);
+  };
+
   const scrollToBottom = (instant = false) => {
     if (skipAutoScrollRef.current) return;
     const container = scrollContainerRef.current;
@@ -475,9 +524,20 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
   }, [conversation.length]);
 
   useEffect(() => {
+    if (conversation.length === 0) return;
+    if (jumpToLatestRef.current) {
+      jumpToLatestRef.current = false;
+      const run = () => scrollLastQuestionToTop();
+      const first = setTimeout(run, 60);
+      const second = setTimeout(run, 280);
+      return () => {
+        clearTimeout(first);
+        clearTimeout(second);
+      };
+    }
     const timeoutId = setTimeout(() => scrollToBottom(), 50);
     return () => clearTimeout(timeoutId);
-  }, [conversation.length]);
+  }, [conversation]);
 
   useEffect(() => {
     const scrollQuery = searchParams.get("scroll");
@@ -543,6 +603,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
   const handleTourClose = useCallback(() => {
     setIsTourOpen(false); setTourStep(0); setIsModalOpen(false); setCurrentCpdEntry(null);
     localStorage.setItem("hasCompletedQuickTour", "true");
+    trackActivationEvent("tour_finished");
     const sidebar = document.querySelector('.sidebar.is-open');
     if (sidebar) (sidebar.querySelector('.sidebar-header button') as HTMLElement)?.click();
     // Soft profile prompt is handled separately — avoid a hard redirect after the tour.
@@ -558,6 +619,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
       const messagesToSend: ClientMessage[] = currentConversation.map((entry) => ({
         role: entry.type === "user" ? "user" : "assistant",
         content: entry.toolCall?.output || entry.content,
+        ...(entry.toolCall ? { toolId: entry.toolCall.id } : {}),
       }));
       
       const res = await fetch("/api/ask", {
@@ -680,6 +742,11 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
     if (email || userLoading || typeof window === "undefined") return false;
     const used = parseInt(localStorage.getItem("umbil_guest_usage_count") || "0", 10);
     if (used >= GUEST_QUESTION_LIMIT) {
+      savePendingQuestion(qRef.current);
+      if (!guestBlockTrackedRef.current) {
+        guestBlockTrackedRef.current = true;
+        trackActivationEvent("question_blocked", { reason: "guest_limit" });
+      }
       setShowGuestLimitModal(true);
       return true;
     }
@@ -687,8 +754,13 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
     return false;
   };
 
-  const ask = async () => {
-    if (!q.trim() || loading || isTourOpen) return;
+  const ask = async (preset?: string) => {
+    const text = (preset ?? q).trim();
+    if (!text || loading) return;
+    if (isTourOpen) {
+      trackActivationEvent("question_blocked", { reason: "tour" });
+      return;
+    }
     if (email && (await allowanceUsedUp("questions"))) {
       setProModalFeature("clinical questions");
       setIsProModalOpen(true);
@@ -707,7 +779,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
         }
     }
     skipDraftRestoreRef.current = true;
-    const newQuestion = q;
+    const newQuestion = text;
     setQ("");
     void clearDraft(DASHBOARD_DRAFT_ID);
     const questionIndex = conversation.filter((entry) => entry.type === "user").length + 1;
@@ -789,11 +861,19 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
     setIsToolsOpen(true);
   };
 
+  const onComposerFocus = () => {
+    if (composerTrackedRef.current) return;
+    composerTrackedRef.current = true;
+    trackActivationEvent("composer_focused");
+  };
+
   const searchInputProps = {
     q, setQ, ask, loading, isTourOpen, isRecording, isTranscribing,
     handleMicClick: toggleRecording, answerStyle, setAnswerStyle, 
     onToolSelect: handleToolSelect, 
     handleTourStepChange,
+    onComposerFocus,
+    focusSignal,
     onQuestionsUsedUp: () => {
       setProModalFeature("clinical questions");
       setIsProModalOpen(true);
@@ -861,12 +941,28 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
         ) : ( <HomeHero {...searchInputProps} /> )}
       </div>
 
-      {showWelcomeModal && <TourWelcomeModal onStart={() => { setShowWelcomeModal(false); setIsTourOpen(true); setTourStep(0); }} onSkip={() => { setShowWelcomeModal(false); localStorage.setItem("hasCompletedQuickTour", "true"); }} />}
+      {showWelcomeModal && (
+        <TourWelcomeModal
+          onAsk={() => {
+            setShowWelcomeModal(false);
+            localStorage.setItem("hasCompletedQuickTour", "true");
+            trackActivationEvent("welcome_skipped");
+            setFocusSignal((current) => current + 1);
+          }}
+          onStart={() => {
+            setShowWelcomeModal(false);
+            setIsTourOpen(true);
+            setTourStep(0);
+            trackActivationEvent("tour_started");
+          }}
+        />
+      )}
       
       {showGuestLimitModal && (
         <GuestLimitModal 
           isOpen={showGuestLimitModal} 
           onClose={() => setShowGuestLimitModal(false)}
+          onSignUp={() => savePendingQuestion(qRef.current)}
         />
       )}
 

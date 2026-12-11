@@ -13,7 +13,7 @@ export const allowanceUsedUp = async (kind: AllowanceKind): Promise<boolean> => 
   try {
     const data = cachedAllowance ?? (await getAllowance());
     cachedAllowance = data;
-    if (!data || data.unlimited) return false;
+    if (!data || data.unlimited || kind === "questions") return false;
     return data[kind].remaining <= 0;
   } catch {
     return false;
@@ -29,7 +29,7 @@ export const AllowanceLine = ({ kind }: { kind: AllowanceKind }) => {
     void getAllowance()
       .then((data) => {
         cachedAllowance = data;
-        if (!active || data.unlimited) {
+        if (!active || data.unlimited || kind === "questions") {
           if (active) setText(null);
           return;
         }

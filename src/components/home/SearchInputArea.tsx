@@ -6,8 +6,10 @@ import {
   applySuggestedAction,
   suggestClinicalActions,
   type AnswerStyle,
+  type StarterPrompt,
   type SuggestedActionId,
 } from "@umbil/shared";
+import { supabase } from "@/lib/supabase";
 import { TOOLS_CONFIG } from "@/lib/tools/config";
 import type { ChatToolId } from "@/lib/tools/types";
 import { AllowanceHint } from "@/components/AllowanceHint";
@@ -101,7 +103,8 @@ export const AnswerStyleDropdown: React.FC<{ currentStyle: AnswerStyle; onStyleC
 export type SearchInputAreaProps = {
   q: string;
   setQ: (val: string) => void;
-  ask: () => void;
+  ask: (preset?: string) => void;
+  showPromptChips?: boolean;
   loading: boolean;
   isTourOpen: boolean;
   isRecording: boolean;
@@ -112,15 +115,38 @@ export type SearchInputAreaProps = {
   onToolSelect: (id: ChatToolId) => void;
   handleTourStepChange: (step: number) => void;
   onQuestionsUsedUp?: () => void;
+  onComposerFocus?: () => void;
+  focusSignal?: number;
 };
 
 export const SearchInputArea = ({ 
   q, setQ, ask, loading, isTourOpen, 
   isRecording, isTranscribing, handleMicClick, answerStyle, 
   setAnswerStyle, onToolSelect, handleTourStepChange, onQuestionsUsedUp,
+  onComposerFocus, focusSignal = 0, showPromptChips = false,
 }: SearchInputAreaProps) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [dailyPrompts, setDailyPrompts] = useState<StarterPrompt[]>([]);
   const dictationBusy = isRecording || isTranscribing;
+
+  useEffect(() => {
+    if (!showPromptChips) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      const response = await fetch("/api/starters", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
+      const body = (await response.json()) as { prompts?: StarterPrompt[] };
+      if (!cancelled) setDailyPrompts(Array.isArray(body.prompts) ? body.prompts : []);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showPromptChips]);
   const suggestions = useMemo(
     () => (isTourOpen || dictationBusy ? [] : suggestClinicalActions(q)),
     [isTourOpen, dictationBusy, q]
@@ -150,6 +176,11 @@ export const SearchInputArea = ({
   useEffect(() => {
     adjustHeight();
   }, [q, adjustHeight]);
+
+  useEffect(() => {
+    if (!focusSignal || isTourOpen) return;
+    textareaRef.current?.focus();
+  }, [focusSignal, isTourOpen]);
 
   return (
     <div className="ask-bar-stack">
@@ -183,7 +214,10 @@ export const SearchInputArea = ({
         placeholder={placeholder}
         value={isTourOpen ? "What are the red flags for a headache?" : q}
         onChange={(e) => setQ(e.target.value)}
-        onFocus={adjustHeight}
+        onFocus={() => {
+          adjustHeight();
+          onComposerFocus?.();
+        }}
         onClick={adjustHeight}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey) {
@@ -229,12 +263,28 @@ export const SearchInputArea = ({
             )}
           </button>
 
-          <button className="send-icon-btn" onClick={isTourOpen ? () => handleTourStepChange(3) : ask} disabled={loading || dictationBusy || !q.trim()}>
+          <button className="send-icon-btn" onClick={isTourOpen ? () => handleTourStepChange(3) : () => ask()} disabled={loading || dictationBusy || !q.trim()}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
           </button>
         </div>
       </div>
       </div>
+      {showPromptChips && !q.trim() && suggestions.length === 0 && dailyPrompts.length > 0 && (
+        <div className="starter-prompts" role="group" aria-label="Suggested questions">
+          {dailyPrompts.map((prompt) => (
+            <button
+              key={prompt.question}
+              type="button"
+              className="starter-prompt"
+              disabled={loading}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => ask(prompt.question)}
+            >
+              {prompt.question}
+            </button>
+          ))}
+        </div>
+      )}
       <AllowanceHint kind="questions" onUsedUp={onQuestionsUsedUp} />
     </div>
   );

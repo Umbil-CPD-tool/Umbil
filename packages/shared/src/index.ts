@@ -106,6 +106,87 @@ export type {
 } from "./clinicalProfile";
 
 export {
+  MEMORY_SOURCES,
+  MEMORY_CATEGORIES,
+  MAX_MEMORY_ITEMS,
+  MAX_MEMORY_ITEM_CHARS,
+  MIN_MEMORY_ITEM_CHARS,
+  normaliseMemoryText,
+  containsUnsafeMemory,
+  memoryKey,
+  canonicalMemoryBody,
+  categoryForMemory,
+  memorySourceLabel,
+  validateManualMemory,
+  splitMemoryItems,
+  diffMemoryBodies,
+  joinMemoryBodies,
+  memoryBoxText,
+  parseMemoryBox,
+  formatUserMemoryPrompt,
+  formatWorkingPortrait,
+  formatToolMemoryNote,
+} from "./memoryItems";
+export type {
+  MemorySource,
+  MemoryCategory,
+  MemoryItemBody,
+  ManualMemoryVerdict,
+} from "./memoryItems";
+
+export {
+  CORRECTION_PROMOTION_COUNT,
+  STYLE_SIGNALS,
+  styleSignalByKey,
+  isExplicitPreference,
+  detectStyleCorrection,
+  correctionToCount,
+  scopeStyleSignal,
+  detectEditSignal,
+  revisionBrief,
+} from "./memoryCorrections";
+export type { StyleSignal } from "./memoryCorrections";
+
+export {
+  redactClinicalIdentifiers,
+  clipNoteText,
+  buildTurnPoint,
+  mergeConversationNote,
+  parseWorkDecision,
+  applyWorkDecision,
+  wantsPriorWork,
+  priorWindowDays,
+  selectRelatedNotes,
+  formatContinuityBlock,
+  noteMatchesMessage,
+  workTopics,
+} from "./conversationNotes";
+export type { ConversationNote } from "./conversationNotes";
+
+export { isLearningTask, formatLearningContext } from "./learningContext";
+export type { LearningGoal, LearningEntry } from "./learningContext";
+
+export {
+  acceptDailyStarters,
+  shouldShowDailyStarters,
+  STARTER_EVERY,
+  londonDateKey,
+  parseStarterJson,
+  prepareAskedQuestions,
+  previousLondonDate,
+  sameStarter,
+} from "./dailyStarters";
+export type { StarterPrompt } from "./dailyStarters";
+
+export { chatSearchTerms, searchChatRows } from "./chatSearch";
+export type { ChatSearchHit, ChatSearchRow } from "./chatSearch";
+
+export { acceptPortrait, portraitFingerprint } from "./workingPortrait";
+
+export { prepareMemoryReview, shouldReviewMemory, stripPatientMemory } from "./memoryReview";
+export type { MemoryReviewInput } from "./memoryReview";
+
+export {
   ACQUISITION_STORAGE_KEY,
   ACQUISITION_DEVICE_KEY,
   ACQUISITION_TTL_DAYS,

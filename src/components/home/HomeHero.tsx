@@ -9,7 +9,7 @@ export const HomeHero = (props: SearchInputAreaProps) => {
       <h1 className="hero-headline">Smarter medicine starts here.</h1>
       
       <div style={{ marginTop: "24px", position: 'relative', width: '100%', maxWidth: '700px' }}>
-        <SearchInputArea {...props} />
+        <SearchInputArea {...props} showPromptChips />
       </div>
       
       <div style={{ marginTop: "36px", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", textAlign: "center" }}>

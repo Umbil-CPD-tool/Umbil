@@ -42,7 +42,7 @@ const STAT_PURPLE_MUTED = "rgba(168, 85, 247, 0.12)";
 
 const FREE_FEATURES: { label: string; boldWord?: string; included: boolean }[] =
   [
-    { label: "clinical questions / month, any answer style", boldWord: "10", included: true },
+    { label: "clinical questions, any answer style", boldWord: "Unlimited", included: true },
     { label: "clinical tool generation / month", boldWord: "1", included: true },
     { label: "new learning log / month", boldWord: "1", included: true },
     { label: "Appraisal-Ready Patient Feedback", included: false },

@@ -7,7 +7,7 @@ import { trackFunnelEvent } from "./api";
 export const showLimitReached = (kind: "questions" | "tools" | "learning") => {
   const lead =
     kind === "questions"
-      ? "You've used this month's 10 free questions."
+      ? "Clinical questions are included with a free account."
       : kind === "tools"
         ? "You've used this month's free tool."
         : "You've used this month's free learning log.";

@@ -178,6 +178,45 @@ const Block = ({
   </section>
 );
 
+const ActivationPath = ({ report }: { report: EngagementPayload["activation"] }) => {
+  if (!report) return null;
+  const started = report.tracking_started_at
+    ? new Date(report.tracking_started_at).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "Europe/London",
+      })
+    : null;
+
+  return (
+    <div style={{ marginTop: 22 }}>
+      <h3 className={styles.panelTitle}>From signup to the first question</h3>
+      <p className={`${styles.note} ${styles.noteTop}`}>
+        {started
+          ? `Counted since ${started}. Older accounts that never asked are not in these numbers.`
+          : "No one has hit these steps yet. This fills in from the next signup."}{" "}
+        Guest questions are tied to an account only after that browser signs in.
+      </p>
+      <div className={styles.stats}>
+        <Stat label="Opened signup" value={fmt(report.signup_form_devices)} hint={`${fmt(report.signup_form_opened)} opens`} />
+        <Stat label="Submitted signup" value={fmt(report.signup_submitted_devices)} hint={`${fmt(report.signup_submitted)} submits`} />
+        <Stat label="Entered the code" value={fmt(report.signup_verified_devices)} hint={`${fmt(report.signup_verified_users)} people`} />
+        <Stat label="Reached the ask box" value={fmt(report.composer_focused_people)} hint={`${fmt(report.composer_focused)} focuses`} />
+      </div>
+      <div className={styles.stats}>
+        <Stat label="Skipped the tour" value={fmt(report.welcome_skipped_users)} hint="Went straight to the ask box" />
+        <Stat label="Started the tour" value={fmt(report.tour_started_users)} hint={`${fmt(report.tour_finished_users)} finished it`} />
+        <Stat label="Guest limit" value={fmt(report.question_blocked_guest_people)} hint="Hit 3 questions, then the signup wall" />
+        <Stat label="Tour blocked a question" value={fmt(report.question_blocked_tour_people)} hint="Tried to ask while the tour was open" />
+      </div>
+      <p className={styles.note}>
+        {fmt(report.linked_accounts)} accounts are linked to a browser. {fmt(report.linked_guest_questions)} of those browsers had already asked as a guest, and {fmt(report.linked_never_asked)} of those still have not asked while signed in.
+      </p>
+    </div>
+  );
+};
+
 const FunnelSteps = ({ funnel }: { funnel: GrowthFunnelCounts }) => {
   const steps = [
     { label: "Signed up", value: funnel.signups, hint: "Registered accounts" },
@@ -772,6 +811,7 @@ const EngagementDashboard = ({
         }
       >
         <FunnelSteps funnel={f} />
+        <ActivationPath report={payload.activation} />
       </Block>
 
       <Block

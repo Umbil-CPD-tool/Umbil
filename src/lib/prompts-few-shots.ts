@@ -168,8 +168,8 @@ To help us assess this, could you let us know:
 * Does the room spin, or do you feel lightheaded / about to faint?
 * Any new weakness, numbness, or trouble speaking?
 
-If you develop severe or worsening chest pain, pain spreading to your arm or jaw, shortness of breath, sweating, collapse, or your symptoms become significantly worse, please seek urgent medical attention or contact NHS 111/999 while awaiting our reply.
+Chest pain like this needs urgent care today. Do not wait for another reply from us.
 
-Once you reply, we can advise on next steps.`,
+Call 999 now if the pain is severe, is there now, spreads to your arm or jaw, or comes with shortness of breath, sweating, or feeling faint. Otherwise contact NHS 111 or go to the emergency department today.`,
   },
 ];
