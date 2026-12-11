@@ -52,6 +52,23 @@ export type AskChatChoice = {
   modelId: string;
 };
 
+/** Referral letters use Luna. Other tools stay on Together. */
+export const resolveReferralModel = (): AskChatChoice => {
+  if (openai) {
+    return {
+      model: openai(OPENAI_ASK_MODEL),
+      provider: "openai",
+      modelId: OPENAI_ASK_MODEL,
+    };
+  }
+  console.warn("[Umbil] Referral wanted Luna but OPENAI_API_KEY is missing — using Together GLM-5.3-Flash.");
+  return {
+    model: together(TOGETHER_ASK_MODEL),
+    provider: "together",
+    modelId: TOGETHER_ASK_MODEL,
+  };
+};
+
 /**
  * Document tools stay on Together. Ordinary ASK_BASE questions use OpenAI Luna
  * when ASK_PROVIDER is openai and OPENAI_API_KEY is set.

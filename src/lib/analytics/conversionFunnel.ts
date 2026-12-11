@@ -160,6 +160,10 @@ export const baselineStatusCopy = (input: {
     const changedLabel = Number.isNaN(changed.getTime())
       ? "the day the limits changed"
       : changed.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
+    const beforeMs = changed.getTime() - started.getTime();
+    if (Number.isFinite(beforeMs) && beforeMs < 7 * 24 * 60 * 60 * 1000) {
+      return `Free limits were marked tighter on ${changedLabel}. The tracker had only just started on ${startedLabel}, so the slice before the change is too short to use as the benchmark. Compare what happens from ${changedLabel} with the completed month from before this tracker.`;
+    }
     return `Free limits were marked tighter on ${changedLabel}. Anything after that is the after window. The days before it stay the before benchmark.`;
   }
   if (input.daysElapsed >= 14) {
