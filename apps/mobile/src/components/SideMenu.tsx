@@ -18,6 +18,7 @@ import { appStorage } from "@/lib/appStorage";
 import { getPublicEnv } from "@/lib/env";
 import { getMyProfile, type Profile } from "@/lib/profile";
 import { getChatHistory } from "@/lib/store/chat";
+import { ChatHistorySearch } from "@/components/ChatHistorySearch";
 import { useCpdStreaks } from "@/hooks/useCpdStreaks";
 import { useAuth } from "@/providers/AuthProvider";
 import { useMenu } from "@/providers/MenuProvider";
@@ -56,6 +57,7 @@ export const SideMenu = ({ navigation }: DrawerContentComponentProps) => {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [history, setHistory] = useState<ChatConversation[]>([]);
   const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [showBlogNew, setShowBlogNew] = useState(false);
   const { apiUrl } = getPublicEnv();
   const origin = apiUrl.replace(/\/$/, "");
@@ -137,9 +139,18 @@ export const SideMenu = ({ navigation }: DrawerContentComponentProps) => {
           ))}
         </View>
 
-        {history.length > 0 ? (
+        {user ? (
           <View style={styles.historySection}>
-            <Text style={styles.sectionLabel}>Recent Chats</Text>
+            <View style={styles.historyLabelRow}>
+              <Text style={styles.sectionLabel}>Recent Chats</Text>
+              <Pressable
+                accessibilityLabel="Search chats"
+                onPress={() => setSearchOpen(true)}
+                style={styles.searchBtn}
+              >
+                <Ionicons name="search" size={18} color={colors.textMuted} />
+              </Pressable>
+            </View>
             {visibleHistory.map((item) => (
               <Pressable
                 key={item.conversation_id}
@@ -164,6 +175,9 @@ export const SideMenu = ({ navigation }: DrawerContentComponentProps) => {
                   {historyExpanded ? "Show less" : `Show ${hiddenCount} more`}
                 </Text>
               </Pressable>
+            ) : null}
+            {history.length === 0 ? (
+              <Text style={styles.historyToggleText}>No chats yet.</Text>
             ) : null}
           </View>
         ) : null}
@@ -275,6 +289,16 @@ export const SideMenu = ({ navigation }: DrawerContentComponentProps) => {
           </View>
         </View>
       </View>
+      <ChatHistorySearch
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onOpenChat={(id) => {
+          setSearchOpen(false);
+          navigation.closeDrawer();
+          onOpenConversation?.(id);
+          router.push("/(app)/(drawer)/chat");
+        }}
+      />
     </View>
   );
 };
@@ -340,6 +364,18 @@ const makeStyles = (colors: ColorPalette) =>
     borderTopWidth: 1,
     borderTopColor: colors.border,
     paddingTop: spacing.md,
+  },
+  historyLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingRight: 8,
+  },
+  searchBtn: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
   },
   sectionLabel: {
     fontSize: 12,

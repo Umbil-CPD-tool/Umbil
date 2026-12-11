@@ -33,6 +33,11 @@ export const STYLE_SIGNALS: Record<string, StyleSignal> = {
     "Prefers referral letters in continuous prose rather than bullet points.",
     "workflow"
   ),
+  "discharge_summary:shorter": catalogue("discharge_summary:shorter", "Prefers shorter discharge letters.", "workflow"),
+  "sbar:shorter": catalogue("sbar:shorter", "Prefers shorter SBAR handovers.", "workflow"),
+  "patient_friendly:shorter": catalogue("patient_friendly:shorter", "Prefers shorter patient handouts.", "workflow"),
+  "safety_netting:shorter": catalogue("safety_netting:shorter", "Prefers shorter safety-netting notes.", "workflow"),
+  "digital_triage:shorter": catalogue("digital_triage:shorter", "Prefers shorter triage replies.", "workflow"),
 };
 
 const SIGNAL_PRIORITY = [
@@ -89,6 +94,46 @@ export const detectStyleCorrection = (message: string): StyleSignal | null => {
 export const correctionToCount = (message: string): StyleSignal | null => {
   if (isExplicitPreference(message)) return null;
   return detectStyleCorrection(message);
+};
+
+/**
+ * "Too long" after a referral is a referral habit. The same words after an ordinary
+ * answer stay a general writing habit. The saved sentence is what the model sees.
+ */
+export const scopeStyleSignal = (signal: StyleSignal, toolId?: string | null): StyleSignal => {
+  if (!toolId) return signal;
+  if (signal.key !== "shorter" && signal.key !== "prose" && signal.key !== "longer") return signal;
+  return styleSignalByKey(`${toolId}:${signal.key}`) ?? signal;
+};
+
+const REVISION_CHANGE: Record<string, string> = {
+  shorter: "Make it shorter. Remove repetition and background that is not needed for the decision.",
+  longer: "Add the useful detail that was missing, and keep it focused.",
+  prose: "Rewrite it as continuous prose, not bullet points.",
+  bullets: "Rewrite it as bullet points.",
+  absolute_risk: "Keep the same decisions and state absolute risk figures where evidence is given.",
+  tables: "Rewrite it as a table.",
+  plain: "Use plainer, more direct language.",
+  tone: "Use a plainer, more direct tone.",
+  "referral:shorter": "Make this referral letter shorter. Remove repetition and background that is not needed for the decision. Do not change how ordinary clinical answers are written.",
+  "referral:prose": "Rewrite this referral letter as continuous prose, not bullet points.",
+  "discharge_summary:shorter": "Make this discharge letter shorter. Do not change how ordinary clinical answers are written.",
+  "sbar:shorter": "Make this SBAR handover shorter. Do not change how ordinary clinical answers are written.",
+  "patient_friendly:shorter": "Make this patient handout shorter. Do not change how ordinary clinical answers are written.",
+  "safety_netting:shorter": "Make this safety-netting note shorter. Keep the red flags.",
+  "digital_triage:shorter": "Make this triage reply shorter. Keep the safety-netting.",
+};
+
+/** Tells the model to revise the previous draft instead of answering a new question. */
+export const revisionBrief = (signal: StyleSignal): string => {
+  const change = REVISION_CHANGE[signal.key] ?? "Apply their correction to the writing only.";
+  return [
+    "The clinician is correcting the previous draft. They are not asking a new question.",
+    change,
+    "Keep the same clinical facts, doses, red flags, and safety-netting.",
+    "Do not drop safety-netting or red flags to make it shorter.",
+    "Output only the revised draft.",
+  ].join(" ");
 };
 
 const bulletCount = (text: string): number => (text.match(/^\s*(?:[-*•]|\d+\.)\s+/gm) ?? []).length;

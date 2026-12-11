@@ -32,6 +32,8 @@ import {
   correctionToCount,
   formatUserMemoryPrompt,
   isLearningTask,
+  revisionBrief,
+  scopeStyleSignal,
 } from "@umbil/shared";
 import {
   ENABLE_OFFICIAL_GUIDANCE,
@@ -46,7 +48,7 @@ import { lookupCuratedOfficialGuidance } from "@/lib/officialGuidanceMap";
 import { loadOfficialGuidanceOverlay } from "@/lib/officialGuidanceOverlay";
 import { buildClinicianPromptBlock, formatClinicianSignOff } from "@/lib/clinicalProfile";
 
-type ClientMessage = { role: "user" | "assistant"; content: string };
+type ClientMessage = { role: "user" | "assistant"; content: string; toolId?: string | null };
 type AnswerStyle = "clinic" | "standard" | "deepDive";
 type ToolIntent = ChatToolId;
 type TrustedProfile = {
@@ -192,6 +194,9 @@ function isToolIntent(intent: AskIntent): intent is ToolIntent {
   return TOOL_INTENTS.includes(intent as ToolIntent);
 }
 
+const asChatToolId = (value: unknown): ChatToolId | null =>
+  typeof value === "string" && TOOL_INTENTS.includes(value as ToolIntent) ? (value as ChatToolId) : null;
+
 /**
  * Fast keyword match first. If that is standard but the message still looks like a
  * command ("write this up", "something for the patient"), ask the model — that is
@@ -301,6 +306,14 @@ export async function POST(req: NextRequest) {
 
     const latestUserMessage = messages[messages.length - 1];
     const userContent = latestUserMessage.content;
+    const styleCorrection = correctionToCount(userContent);
+    const previousDraft = [...messages]
+      .slice(0, -1)
+      .reverse()
+      .find((message) => message.role === "assistant" && message.content.trim().length >= 80) ?? null;
+    const revisionTool = styleCorrection && previousDraft ? asChatToolId(previousDraft.toolId) : null;
+    const countedSignal = styleCorrection ? scopeStyleSignal(styleCorrection, revisionTool) : null;
+    const revisingDraft = Boolean(styleCorrection && previousDraft);
 
     const profilePromise = userId ? loadTrustedProfile(userId) : Promise.resolve(EMPTY_PROFILE);
     const [trustedProfile, memoryText, intent, continuityBlock, learningBlock] = await Promise.all([
@@ -315,7 +328,7 @@ export async function POST(req: NextRequest) {
           return profile.custom_instructions;
         }
       }),
-      resolveIntent(userContent),
+      revisionTool ? Promise.resolve(revisionTool) : resolveIntent(userContent),
       userId
         ? loadContinuityBlock(userId, typeof conversationId === "string" ? conversationId : null, userContent).catch((error) => {
             console.error("[Umbil Memory] Continuity load failed:", error);
@@ -386,6 +399,7 @@ export async function POST(req: NextRequest) {
           const clinicianBlock = buildClinicianPromptBlock(trustedProfile);
           const customInstructions = formatUserMemoryPrompt(memoryText, Boolean(userId));
           const rememberedWork = [continuityBlock, learningBlock].filter(Boolean).join("\n");
+          const draftNote = revisingDraft && countedSignal ? `\n${revisionBrief(countedSignal)}\n` : "";
 
           let fullSystemPrompt: string;
           let localContext = "";
@@ -416,6 +430,14 @@ ${clinicianBlock}
 ${signerNote}
 ${customInstructions}
 ${rememberedWork}
+${draftNote}
+`.trim();
+          } else if (revisingDraft) {
+            fullSystemPrompt = `
+You revise drafts. You do not answer a new clinical question.
+${draftNote}
+${clinicianBlock}
+${customInstructions}
 `.trim();
           } else {
             // Optional Tavily fallback only (off by default). Curated map runs after the answer.
@@ -469,14 +491,21 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
           // Q&A: OpenAI gpt-5.6-luna when ASK_PROVIDER=openai (default).
           // Tools: Together GLM-5.3-Flash. Flip Q&A back with ASK_PROVIDER=together.
           const askChat = resolveAskChatModel(toolMode);
+          const modelMessages = recentMessages.map((m: ClientMessage) => ({
+            role: m.role,
+            content: m.role === "user" ? sanitizeQuery(m.content) : m.content,
+          }));
+          if (revisingDraft && countedSignal && modelMessages.at(-1)?.role === "user") {
+            modelMessages[modelMessages.length - 1] = {
+              role: "user",
+              content: revisionBrief(countedSignal),
+            };
+          }
           const result = await streamText({
               model: askChat.model,
               messages: [
                   { role: "system", content: fullSystemPrompt },
-                  ...recentMessages.map((m: ClientMessage) => ({
-                      ...m,
-                      content: m.role === "user" ? sanitizeQuery(m.content) : m.content
-                  })),
+                  ...modelMessages,
               ],
               ...(askChat.provider === "together"
                 ? {
@@ -511,7 +540,7 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
           finalAnswer = finalAnswer.replace(/\n?References:[\s\S]*$/i, "").trim();
 
           let guidanceCount = 0;
-          if (ENABLE_OFFICIAL_GUIDANCE && !toolMode && shouldAttachOfficialGuidance(userContent)) {
+          if (ENABLE_OFFICIAL_GUIDANCE && !toolMode && !revisingDraft && shouldAttachOfficialGuidance(userContent)) {
             const overlayEntries = await loadOfficialGuidanceOverlay();
             let guidanceLinks = lookupCuratedOfficialGuidance(
               userContent,
@@ -575,7 +604,7 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
 
               if (!shouldPersistTurn || !userId) return;
 
-              const styleSignal = correctionToCount(latestUserMessage.content);
+              const styleSignal = countedSignal;
               const [historyResult, memoryResult] = await Promise.allSettled([
                   supabaseService.from(HISTORY_TABLE).insert({ 
                       user_id: userId, 
@@ -588,7 +617,11 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
                     latestUserMessage.content,
                     trustedProfile.found
                       ? { found: true, currentMemory: memoryText }
-                      : { found: false }
+                      : { found: false },
+                    {
+                      previousKind: revisionTool,
+                      previousExcerpt: previousDraft?.content ?? null,
+                    }
                   ),
                   typeof conversationId === "string" && conversationId
                     ? saveConversationTurn(userId, conversationId, latestUserMessage.content, finalAnswer).catch((error) => {

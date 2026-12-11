@@ -1,5 +1,6 @@
 // src/lib/memory.ts
 import { generateText } from "ai";
+import { createOpenAI } from "@ai-sdk/openai";
 import { createTogetherAI } from "@ai-sdk/togetherai";
 import { supabaseService } from "@/lib/supabaseService";
 import { SYSTEM_PROMPTS } from "@/lib/prompts";
@@ -7,21 +8,33 @@ import { loadClinicianMemory, syncConsolidatedMemory } from "@/lib/clinicianMemo
 import {
   MemoryCandidate,
   MemorySkipReason,
-  hasSelfReferenceSignal,
   parseMemoryResponse,
   extractDirectUserFacts,
   mergeMemoryFacts,
-  truncateMessage,
   validateMemoryCandidate,
 } from "@/lib/memoryRules";
+import { prepareMemoryReview, shouldReviewMemory, stripPatientMemory, type MemoryReviewInput } from "@umbil/shared";
 
-const API_KEY = process.env.TOGETHER_API_KEY!;
-const together = createTogetherAI({ apiKey: API_KEY });
+const togetherKey = process.env.TOGETHER_API_KEY;
+const together = togetherKey ? createTogetherAI({ apiKey: togetherKey }) : null;
+const openai = process.env.OPENAI_API_KEY
+  ? createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
 
-// Must be a model Together actually serves serverless. Qwen2.5-7B-Instruct-Turbo went
-// dedicated-only and every consolidation silently failed, so memory stopped saving entirely.
-// Override with MEMORY_MODEL if this one is ever retired too.
-export const MEMORY_MODEL = process.env.MEMORY_MODEL || "zai-org/GLM-5.3-Flash";
+// Memory runs after the answer, so a stronger model does not delay the reply.
+// OpenAI is the same family as Ask. MEMORY_MODEL overrides the id. A Together
+// slug (it contains "/") stays on Together. Set MEMORY_PROVIDER=together to force GLM.
+const explicitMemoryModel = process.env.MEMORY_MODEL?.trim();
+const explicitIsTogether = Boolean(explicitMemoryModel?.includes("/"));
+const useOpenAIMemory =
+  Boolean(openai) &&
+  process.env.MEMORY_PROVIDER !== "together" &&
+  !explicitIsTogether;
+
+export const MEMORY_MODEL = explicitMemoryModel
+  || (useOpenAIMemory ? "gpt-5.6-luna" : "zai-org/GLM-5.3-Flash");
+
+export type MemoryTurnContext = Pick<MemoryReviewInput, "previousKind" | "previousExcerpt">;
 
 const RETRY_NUDGE =
   'Your previous reply was not valid JSON. Reply again with the JSON object only — no prose, no markdown fences. Schema: {"reasoning": string, "memory": string, "update_required": boolean}';
@@ -34,32 +47,33 @@ export type MemoryOutcome =
     }
   | { status: "failed"; reason: "profile_read_failed" | "model_error" | "write_failed" | "unexpected_error" };
 
-const buildMessages = (currentMemory: string | null, message: string) => [
+const buildMessages = (review: string) => [
   { role: "system" as const, content: SYSTEM_PROMPTS.MEMORY_CONSOLIDATOR },
-  {
-    role: "user" as const,
-    content: `CURRENT MEMORY:\n${currentMemory || "None"}\n\nNEW USER MESSAGE:\n"${message}"`,
-  },
+  { role: "user" as const, content: review },
 ];
 
 /** One retry with a stricter nudge — a single malformed reply used to lose the update outright. */
-const generateCandidate = async (
-  currentMemory: string | null,
-  message: string
-): Promise<MemoryCandidate | null> => {
-  const base = buildMessages(currentMemory, message);
+const generateCandidate = async (review: string): Promise<MemoryCandidate | null> => {
+  const model = useOpenAIMemory && openai
+    ? openai(MEMORY_MODEL)
+    : together
+      ? together(explicitIsTogether ? MEMORY_MODEL : "zai-org/GLM-5.3-Flash")
+      : null;
+  if (!model) return null;
+
+  const base = buildMessages(review);
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const messages = attempt === 0 ? base : [...base, { role: "user" as const, content: RETRY_NUDGE }];
 
     const { text } = await generateText({
-      model: together(MEMORY_MODEL),
+      model,
       messages,
       temperature: attempt === 0 ? 0.1 : 0,
       maxOutputTokens: 1024,
-      providerOptions: {
-        togetherai: { reasoningEffort: "low" },
-      },
+      providerOptions: useOpenAIMemory
+        ? { openai: { reasoningEffort: "low" } }
+        : { togetherai: { reasoningEffort: "low" } },
     });
 
     const parsed = parseMemoryResponse(text);
@@ -79,14 +93,15 @@ const generateCandidate = async (
 export async function updateMemory(
   userId: string | null,
   lastUserMessage: string,
-  knownMemory?: { found: false } | { found: true; currentMemory: string | null }
+  knownMemory?: { found: false } | { found: true; currentMemory: string | null },
+  context?: MemoryTurnContext
 ): Promise<MemoryOutcome> {
   if (!userId || !lastUserMessage?.trim()) {
     console.log("[Umbil Memory] Skipped: No userId or message.");
     return { status: "skipped", reason: "missing_input" };
   }
 
-  if (!hasSelfReferenceSignal(lastUserMessage)) {
+  if (!shouldReviewMemory(lastUserMessage)) {
     return { status: "skipped", reason: "no_self_reference" };
   }
 
@@ -126,7 +141,16 @@ export async function updateMemory(
 
     let candidate: MemoryCandidate | null = null;
     try {
-      candidate = await generateCandidate(currentMemory, truncateMessage(lastUserMessage));
+      const review = prepareMemoryReview({
+        currentMemory,
+        userMessage: lastUserMessage,
+        previousKind: context?.previousKind,
+        previousExcerpt: context?.previousExcerpt,
+      });
+      candidate = await generateCandidate(review);
+      if (candidate?.memory) {
+        candidate = { ...candidate, memory: stripPatientMemory(candidate.memory) };
+      }
     } catch (modelError) {
       console.error("[Umbil Memory] Consolidator model error:", modelError);
     }

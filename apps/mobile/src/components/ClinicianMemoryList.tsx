@@ -1,24 +1,13 @@
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Pressable, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { CORRECTION_PROMOTION_COUNT, MEMORY_FIELD_HINT } from "@umbil/shared";
+import { CORRECTION_PROMOTION_COUNT, MEMORY_FIELD_HINT, memoryBoxText } from "@umbil/shared";
 
 import {
-  addMyMemory,
-  deleteMyMemory,
   dismissCountingSignal,
   listCountingSignals,
   listMyMemories,
-  memorySourceLabel,
-  updateMyMemory,
-  type ClinicianMemory,
+  replaceMyMemories,
   type CountingSignal,
 } from "@/lib/clinicianMemories";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -30,13 +19,11 @@ const messageFrom = (error: unknown): string =>
 
 export const ClinicianMemoryList = () => {
   const { colors } = useTheme();
-  const [memories, setMemories] = useState<ClinicianMemory[]>([]);
+  const [text, setText] = useState("");
   const [signals, setSignals] = useState<CountingSignal[]>([]);
+  const [savedCount, setSavedCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [draft, setDraft] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingBody, setEditingBody] = useState("");
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -44,7 +31,8 @@ export const ClinicianMemoryList = () => {
     setError(null);
     try {
       const [rows, noticed] = await Promise.all([listMyMemories(), listCountingSignals()]);
-      setMemories(rows);
+      setText(memoryBoxText(rows.map((row) => row.body)));
+      setSavedCount(rows.length);
       setSignals(noticed);
     } catch (loadError: unknown) {
       setError(messageFrom(loadError));
@@ -59,61 +47,27 @@ export const ClinicianMemoryList = () => {
     }, [load])
   );
 
-  const addMemory = async () => {
-    setBusyId("new");
-    setError(null);
-    try {
-      const created = await addMyMemory(draft);
-      setMemories((current) => [...current, created]);
-      setDraft("");
-    } catch (addError: unknown) {
-      setError(messageFrom(addError));
-    } finally {
-      setBusyId(null);
+  const save = async () => {
+    if (!text.trim() && savedCount > 0) {
+      const clear = await new Promise<boolean>((resolve) => {
+        Alert.alert("Clear memory?", "Umbil will forget every saved line.", [
+          { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+          { text: "Clear", style: "destructive", onPress: () => resolve(true) },
+        ]);
+      });
+      if (!clear) return;
     }
-  };
-
-  const saveEdit = async (id: string) => {
-    setBusyId(id);
+    setSaving(true);
     setError(null);
     try {
-      const updated = await updateMyMemory(id, editingBody);
-      setMemories((current) => current.map((memory) => (memory.id === id ? updated : memory)));
-      setEditingId(null);
-      setEditingBody("");
+      const rows = await replaceMyMemories(text);
+      setText(memoryBoxText(rows.map((row) => row.body)));
+      setSavedCount(rows.length);
     } catch (saveError: unknown) {
       setError(messageFrom(saveError));
     } finally {
-      setBusyId(null);
+      setSaving(false);
     }
-  };
-
-  const removeMemory = (memory: ClinicianMemory) => {
-    Alert.alert("Delete this memory?", "Umbil will stop using it.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          void (async () => {
-            setBusyId(memory.id);
-            setError(null);
-            try {
-              await deleteMyMemory(memory.id);
-              setMemories((current) => current.filter((item) => item.id !== memory.id));
-              if (editingId === memory.id) {
-                setEditingId(null);
-                setEditingBody("");
-              }
-            } catch (deleteError: unknown) {
-              setError(messageFrom(deleteError));
-            } finally {
-              setBusyId(null);
-            }
-          })();
-        },
-      },
-    ]);
   };
 
   return (
@@ -161,155 +115,40 @@ export const ClinicianMemoryList = () => {
         </View>
       ))}
 
-      {!loading && memories.length === 0 ? (
-        <Text style={{ fontFamily: fonts.regular, color: colors.textMuted, marginBottom: 12 }}>
-          Nothing saved yet. Add a preference below, or tell Umbil in chat.
-        </Text>
-      ) : null}
-
-      {memories.map((memory) => {
-        const editing = editingId === memory.id;
-        const busy = busyId === memory.id;
-        return (
-          <View
-            key={memory.id}
-            style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 12 }}
-          >
-            <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginBottom: 4 }}>
-              {memorySourceLabel(memory.source)}
-            </Text>
-            {editing ? (
-              <TextInput
-                value={editingBody}
-                onChangeText={setEditingBody}
-                editable={!busy}
-                multiline
-                style={{
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: radii.sm,
-                  padding: 10,
-                  minHeight: 72,
-                  color: colors.text,
-                  fontFamily: fonts.regular,
-                  textAlignVertical: "top",
-                }}
-              />
-            ) : (
-              <Text style={{ fontFamily: fonts.regular, color: colors.text, lineHeight: 20 }}>{memory.body}</Text>
-            )}
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-              {editing ? (
-                <>
-                  <Pressable
-                    onPress={() => void saveEdit(memory.id)}
-                    disabled={busy}
-                    style={{
-                      backgroundColor: colors.primary,
-                      borderRadius: radii.sm,
-                      paddingVertical: 8,
-                      paddingHorizontal: 12,
-                      opacity: busy ? 0.6 : 1,
-                    }}
-                  >
-                    <Text style={{ color: "#fff", fontFamily: fonts.bold }}>{busy ? "Saving..." : "Save"}</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      setEditingId(null);
-                      setEditingBody("");
-                    }}
-                    disabled={busy}
-                    style={{
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderRadius: radii.sm,
-                      paddingVertical: 8,
-                      paddingHorizontal: 12,
-                    }}
-                  >
-                    <Text style={{ color: colors.text, fontFamily: fonts.semiBold }}>Cancel</Text>
-                  </Pressable>
-                </>
-              ) : (
-                <>
-                  <Pressable
-                    onPress={() => {
-                      setEditingId(memory.id);
-                      setEditingBody(memory.body);
-                      setError(null);
-                    }}
-                    disabled={busyId !== null}
-                    style={{
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderRadius: radii.sm,
-                      paddingVertical: 8,
-                      paddingHorizontal: 12,
-                    }}
-                  >
-                    <Text style={{ color: colors.text, fontFamily: fonts.semiBold }}>Edit</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => removeMemory(memory)}
-                    disabled={busy}
-                    accessibilityLabel={`Delete memory: ${memory.body}`}
-                    style={{
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      borderRadius: radii.sm,
-                      paddingVertical: 8,
-                      paddingHorizontal: 12,
-                    }}
-                  >
-                    <Text style={{ color: colors.danger, fontFamily: fonts.semiBold }}>
-                      {busy ? "Deleting..." : "Delete"}
-                    </Text>
-                  </Pressable>
-                </>
-              )}
-            </View>
-          </View>
-        );
-      })}
-
-      <Text style={{ fontFamily: fonts.semiBold, color: colors.textMuted, marginTop: 8, marginBottom: 6 }}>
-        Add a memory
-      </Text>
       <TextInput
-        value={draft}
-        onChangeText={setDraft}
-        placeholder="e.g. I prefer referral letters in short prose."
+        value={text}
+        onChangeText={setText}
+        placeholder={"I prefer absolute risk figures.\nI prefer shorter referral letters."}
         placeholderTextColor={colors.textMuted}
         multiline
-        editable={busyId !== "new"}
+        editable={!loading && !saving}
         style={{
           borderWidth: 1,
           borderColor: colors.border,
           borderRadius: radii.sm,
           padding: 10,
-          minHeight: 72,
+          minHeight: 140,
           color: colors.text,
           fontFamily: fonts.regular,
           textAlignVertical: "top",
         }}
       />
       <Pressable
-        onPress={() => void addMemory()}
-        disabled={busyId === "new" || !draft.trim()}
+        onPress={() => void save()}
+        disabled={loading || saving}
         style={{
           backgroundColor: colors.primary,
           borderRadius: radii.sm,
           paddingVertical: 12,
           alignItems: "center",
           marginTop: 10,
-          opacity: busyId === "new" || !draft.trim() ? 0.6 : 1,
+          opacity: loading || saving ? 0.6 : 1,
         }}
       >
-        {busyId === "new" ? (
+        {saving ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <Text style={{ color: "#fff", fontFamily: fonts.bold }}>Add memory</Text>
+          <Text style={{ color: "#fff", fontFamily: fonts.bold }}>Save memory</Text>
         )}
       </Pressable>
       {error ? (

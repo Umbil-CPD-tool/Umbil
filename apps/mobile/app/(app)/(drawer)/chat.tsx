@@ -433,6 +433,7 @@ export default function ChatScreen() {
     const messagesToSend = history.map((m) => ({
       role: m.role,
       content: m.content,
+      ...(m.toolId ? { toolId: m.toolId } : {}),
     }));
     const style = styleOverride ?? answerStyleRef.current;
     let sawCaptureAction = false;

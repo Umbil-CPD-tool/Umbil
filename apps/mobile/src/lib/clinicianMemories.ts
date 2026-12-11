@@ -4,7 +4,9 @@ import {
   canonicalMemoryBody,
   categoryForMemory,
   joinMemoryBodies,
+  memoryKey,
   memorySourceLabel,
+  parseMemoryBox,
   splitMemoryItems,
   validateManualMemory,
   type MemoryCategory,
@@ -90,6 +92,51 @@ export const listMyMemories = async (): Promise<ClinicianMemory[]> => {
   return importLegacyIfEmpty(userId, await selectActive(userId));
 };
 
+const dismissSignal = async (userId: string, body: string): Promise<void> => {
+  await getSupabase()
+    .from("clinician_memory_signals")
+    .update({ status: "dismissed", updated_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .eq("body", body);
+};
+
+export const replaceMyMemories = async (raw: string): Promise<ClinicianMemory[]> => {
+  const parsed = parseMemoryBox(raw);
+  if (!parsed.ok) throw new Error(parsed.reason);
+
+  const userId = await requireUserId();
+  const current = await selectActive(userId);
+  const nextKeys = new Set(parsed.bodies.map(memoryKey));
+  const currentKeys = new Set(current.map((row) => memoryKey(row.body)));
+  const removed = current.filter((row) => !nextKeys.has(memoryKey(row.body)));
+  const added = parsed.bodies.filter((body) => !currentKeys.has(memoryKey(body)));
+
+  if (removed.length > 0 && removed.length === current.length) await cacheMemories(userId, []);
+
+  for (const row of removed) {
+    const { error } = await getSupabase().from(TABLE).delete().eq("id", row.id).eq("user_id", userId);
+    if (error) throw new Error("Could not update memory. Please try again.");
+    await dismissSignal(userId, row.body);
+  }
+
+  for (const body of added) {
+    const verdict = validateManualMemory(body);
+    if (!verdict.ok) throw new Error(verdict.reason);
+    const { error } = await getSupabase().from(TABLE).insert({
+      user_id: userId,
+      body: verdict.body,
+      source: "manual",
+      category: verdict.category,
+      status: "active",
+    });
+    if (error && error.code !== "23505") throw new Error(friendlyWriteError(error));
+  }
+
+  const rows = await selectActive(userId);
+  await cacheMemories(userId, rows.map((row) => row.body));
+  return rows;
+};
+
 export const addMyMemory = async (raw: string): Promise<ClinicianMemory> => {
   const verdict = validateManualMemory(raw);
   if (!verdict.ok) throw new Error(verdict.reason);
@@ -162,13 +209,7 @@ export const deleteMyMemory = async (id: string): Promise<void> => {
 
   const { error } = await getSupabase().from(TABLE).delete().eq("id", id).eq("user_id", userId);
   if (error) throw new Error("Could not delete that memory. Please try again.");
-  if (existing?.body) {
-    await getSupabase()
-      .from("clinician_memory_signals")
-      .update({ status: "dismissed", updated_at: new Date().toISOString() })
-      .eq("user_id", userId)
-      .eq("body", existing.body);
-  }
+  if (existing?.body) await dismissSignal(userId, existing.body);
   if (remaining.length > 0) await cacheMemories(userId, remaining.map((row) => row.body));
 };
 
@@ -200,10 +241,21 @@ export const dismissCountingSignal = async (id: string): Promise<void> => {
   if (error) throw new Error("Could not dismiss that.");
 };
 
+const reportedEditKeys = new Set<string>();
+
+const editKey = (original: string, edited: string, toolId: string) =>
+  `${toolId}:${original.length}:${edited.length}:${edited.slice(0, 32)}:${edited.slice(-32)}`;
+
 export const reportOutputEdit = async (original: string, edited: string, toolId: string): Promise<{ promoted?: boolean; body?: string }> => {
+  const key = editKey(original, edited, toolId);
+  if (reportedEditKeys.has(key)) return {};
+  reportedEditKeys.add(key);
   const { data } = await getSupabase().auth.getSession();
   const token = data.session?.access_token;
-  if (!token) return {};
+  if (!token) {
+    reportedEditKeys.delete(key);
+    return {};
+  }
   const response = await fetch(`${getWebsiteOrigin()}${API_PATHS.memoryCorrection}`, {
     method: "POST",
     headers: {
@@ -212,6 +264,9 @@ export const reportOutputEdit = async (original: string, edited: string, toolId:
     },
     body: JSON.stringify({ original, edited, toolId }),
   });
-  if (!response.ok) return {};
+  if (!response.ok) {
+    reportedEditKeys.delete(key);
+    return {};
+  }
   return response.json();
 };

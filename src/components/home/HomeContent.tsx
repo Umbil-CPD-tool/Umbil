@@ -57,7 +57,7 @@ const ProfileCompletionModal = dynamic(() => import('@/components/ProfileComplet
 
 // --- Types & Constants ---
 type AskResponse = { answer?: string; error?: string; feature?: string; };
-type ClientMessage = { role: "user" | "assistant"; content: string; };
+type ClientMessage = { role: "user" | "assistant"; content: string; toolId?: string };
 
 const loadingMessages = ["Umbil is thinking...", "Consulting the guidelines...", "Synthesizing clinical data...", "Checking local formularies...", "Almost there...", "Crafting your response..."];
 
@@ -590,6 +590,7 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
       const messagesToSend: ClientMessage[] = currentConversation.map((entry) => ({
         role: entry.type === "user" ? "user" : "assistant",
         content: entry.toolCall?.output || entry.content,
+        ...(entry.toolCall ? { toolId: entry.toolCall.id } : {}),
       }));
       
       const res = await fetch("/api/ask", {

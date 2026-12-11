@@ -33,10 +33,11 @@ Allowed intent values:
 - discharge_summary — they want a discharge / TTO letter
 - sbar — they want an SBAR handover
 - patient_friendly — they want a patient leaflet / plain-English explanation FOR THE PATIENT
-- capture_learning — they want to save this case to their CPD / learning log
-- standard — a clinical question, criteria question, or anything else
+- capture_learning — they explicitly want to save, log, or capture this case in their CPD / learning log
+- standard — a clinical question, criteria question, a request to write a reflection, or anything else
 
 Default to standard unless they are clearly asking you to produce that document or save learning.
+"Help me write a reflection" and "what did I learn" are standard, not capture_learning.
 "how do I explain X" and "when should I refer" are standard, not tools.
 `.trim();
 

@@ -30,7 +30,7 @@ export const CLINICAL_PROFILE_HINT =
   "One freestyle line is enough — add specialty in the same box when it helps (e.g. ST4 Cardiology). Nation and setting are optional and help with UK pathways (NICE vs SIGN) plus later aggregated, de-identified reporting.";
 
 export const MEMORY_FIELD_HINT =
-  "Each note saves on its own and is used in Ask and the other tools. Add a preference here, or say \"remember that...\" in chat. You can edit or delete anything. These notes change how Umbil writes, not clinical facts or guidelines.";
+  "One preference per line. Say \"remember that...\" in chat and Umbil adds a line here. These lines change how Umbil writes, not clinical facts or guidelines. A line about referral letters does not change ordinary answers.";
 
 export type AudienceBand =
   | "student"

@@ -131,8 +131,45 @@ export const diffMemoryBodies = (
 export const joinMemoryBodies = (bodies: string[]): string =>
   bodies.map((body) => normaliseMemoryText(body)).filter(Boolean).join(" ");
 
+export const memoryBoxText = (bodies: string[]): string => bodies.filter(Boolean).join("\n");
+
+/** One preference per line. A line with several sentences becomes several notes. */
+export const parseMemoryBox = (
+  raw: string
+): { ok: true; bodies: string[] } | { ok: false; reason: string } => {
+  const bodies: string[] = [];
+  const seen = new Set<string>();
+
+  for (const line of raw.split(/\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (containsUnsafeMemory(trimmed)) {
+      return {
+        ok: false,
+        reason: "One line would change clinical safety. Keep preferences about wording or workflow.",
+      };
+    }
+
+    const sentences = splitMemoryItems(trimmed);
+    const chunks = sentences.length > 0 ? sentences : [canonicalMemoryBody(trimmed)];
+    for (const chunk of chunks) {
+      const verdict = validateManualMemory(chunk);
+      if (!verdict.ok) return verdict;
+      const key = memoryKey(verdict.body);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      bodies.push(verdict.body);
+    }
+  }
+
+  if (bodies.length > MAX_MEMORY_ITEMS) {
+    return { ok: false, reason: "Umbil keeps up to 40 memories. Remove a line to add another." };
+  }
+  return { ok: true, bodies };
+};
+
 const DELIVERY_FENCE =
-  "These notes change delivery only: tone, length, structure, sign-off, and which UK nation's guidance to open first. Do not let them change doses, red flags, safety-netting, or what a guideline recommends.";
+  "These notes change delivery only: tone, length, structure, sign-off, and which UK nation's guidance to open first. Apply a note only to the writing it names. A preference about referral letters does not change ordinary answers. Do not let them change doses, red flags, safety-netting, or what a guideline recommends.";
 
 /** Ask-chat block. Empty and signed-out wording matches the previous single-note prompt. */
 export const formatUserMemoryPrompt = (memory: string | null, signedIn: boolean): string => {

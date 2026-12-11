@@ -121,6 +121,8 @@ export {
   splitMemoryItems,
   diffMemoryBodies,
   joinMemoryBodies,
+  memoryBoxText,
+  parseMemoryBox,
   formatUserMemoryPrompt,
   formatToolMemoryNote,
 } from "./memoryItems";
@@ -138,7 +140,9 @@ export {
   isExplicitPreference,
   detectStyleCorrection,
   correctionToCount,
+  scopeStyleSignal,
   detectEditSignal,
+  revisionBrief,
 } from "./memoryCorrections";
 export type { StyleSignal } from "./memoryCorrections";
 
@@ -156,6 +160,12 @@ export type { ConversationNote } from "./conversationNotes";
 
 export { isLearningTask, formatLearningContext } from "./learningContext";
 export type { LearningGoal, LearningEntry } from "./learningContext";
+
+export { chatSearchTerms, searchChatRows } from "./chatSearch";
+export type { ChatSearchHit, ChatSearchRow } from "./chatSearch";
+
+export { prepareMemoryReview, shouldReviewMemory, stripPatientMemory } from "./memoryReview";
+export type { MemoryReviewInput } from "./memoryReview";
 
 export {
   ACQUISITION_STORAGE_KEY,

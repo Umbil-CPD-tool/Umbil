@@ -5,6 +5,8 @@ import {
   correctionToCount,
   detectEditSignal,
   detectStyleCorrection,
+  revisionBrief,
+  scopeStyleSignal,
 } from "@umbil/shared";
 
 const longLetter = (extra = "") =>
@@ -37,6 +39,24 @@ describe("detectStyleCorrection", () => {
     assert.equal(correctionToCount("Too long.")?.key, "shorter");
     assert.equal(CORRECTION_PROMOTION_COUNT, 3);
   });
+
+  it("tells the model to shorten the previous draft rather than start a new answer", () => {
+    const signal = correctionToCount("too long");
+    assert.ok(signal);
+    const brief = revisionBrief(signal);
+    assert.match(brief, /not asking a new question/);
+    assert.match(brief, /Make it shorter/);
+    assert.match(brief, /safety-netting/);
+  });
+
+  it("keeps a referral correction on referral letters", () => {
+    const signal = correctionToCount("too long");
+    assert.ok(signal);
+    assert.equal(scopeStyleSignal(signal, "referral").key, "referral:shorter");
+    assert.equal(scopeStyleSignal(signal, null).key, "shorter");
+    assert.match(revisionBrief(scopeStyleSignal(signal, "referral")), /referral letter/);
+    assert.match(revisionBrief(scopeStyleSignal(signal, "referral")), /ordinary clinical answers/);
+  });
 });
 
 describe("detectEditSignal", () => {
@@ -46,6 +66,12 @@ describe("detectEditSignal", () => {
     const signal = detectEditSignal(original, edited, "referral");
     assert.equal(signal?.key, "referral:shorter");
     assert.match(signal?.body ?? "", /shorter referral/);
+  });
+
+  it("treats a referral cut to about half as the same shorter-letter habit", () => {
+    const original = longLetter("Safety-net: return if the pain becomes severe, with the red flags already listed.");
+    const edited = `${original.slice(0, Math.floor(original.length / 2))} Safety-net: return if the pain becomes severe, with the red flags already listed.`;
+    assert.equal(detectEditSignal(original, edited, "referral")?.key, "referral:shorter");
   });
 
   it("treats bullets rewritten as prose as a prose habit", () => {
