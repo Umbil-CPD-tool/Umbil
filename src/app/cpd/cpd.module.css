@@ -35,26 +35,26 @@
 }
 
 .cpdCardSelected {
-  border: 1px solid #0e7490;
-  background-color: #ecfeff;
+  border: 1px solid var(--umbil-brand-teal);
+  background-color: color-mix(in srgb, var(--umbil-brand-teal) 14%, #fff);
 }
 
 :global(.dark) .cpdCardSelected {
-  border-color: #5eead4;
-  background-color: #134e4a;
+  border-color: var(--umbil-brand-teal);
+  background-color: color-mix(in srgb, var(--umbil-brand-teal) 16%, #23272f);
   color: #f8fafc;
 }
 
 .pdfButton {
-  color: #042f2e;
-  border-color: #0f766e;
-  background-color: #5eead4;
+  color: #083344;
+  border-color: var(--umbil-brand-teal);
+  background-color: var(--umbil-brand-teal);
 }
 
 :global(.dark) .pdfButton {
-  color: #042f2e;
-  border-color: #99f6e4;
-  background-color: #5eead4;
+  color: #083344;
+  border-color: var(--umbil-brand-teal);
+  background-color: var(--umbil-brand-teal);
 }
 
 .selectionBar {
@@ -66,7 +66,7 @@
   color: #f8fafc;
   padding: 12px 24px;
   border-radius: 50px;
-  border: 1px solid #5eead4;
+  border: 1px solid var(--umbil-brand-teal);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   display: flex;
   gap: 16px;
@@ -80,8 +80,8 @@
 }
 
 .selectionDownload {
-  background-color: #14b8a6;
-  color: #042f2e;
+  background-color: var(--umbil-brand-teal);
+  color: #083344;
   border: none;
   padding: 6px 16px;
   font-size: 0.9rem;

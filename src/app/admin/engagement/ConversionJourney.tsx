@@ -212,7 +212,7 @@ const ConversionJourney = ({
 
       <h3 className={styles.panelTitle}>Came back after asking</h3>
       <p className={`${styles.note} ${styles.noteTop}`}>
-        Of people who asked a question in that window, the share who asked again on a later day within 7, 14, or 30 days. A second question in the same sitting does not count. A rate appears only once that many days have passed. The first row is a finished month from before this tracker. The before and after rows are the limit experiment and fill in as those days pass.
+        Of people who asked a question in that window, the share who asked again on a later day within 7, 14, or 30 days. A second question in the same sitting does not count. A rate appears only once that many days have passed. The completed month is the comparison. The row before the limit change only covers the short time the tracker was on before the new caps, so it is not the benchmark.
       </p>
       <div className={styles.tableWrap}>
         <table className={styles.table}>

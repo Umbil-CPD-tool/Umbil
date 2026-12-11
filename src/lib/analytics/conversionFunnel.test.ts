@@ -144,5 +144,13 @@ describe("baseline window", () => {
     });
     assert.match(after, /after window/);
     assert.match(after, /before benchmark/);
+
+    const shortBefore = baselineStatusCopy({
+      daysElapsed: 1,
+      trackingStartedAt: "2026-11-15T15:45:00.000Z",
+      limitsChangedAt: "2026-11-16T00:12:00.000Z",
+    });
+    assert.match(shortBefore, /too short to use as the benchmark/);
+    assert.match(shortBefore, /completed month/);
   });
 });
