@@ -32,6 +32,7 @@ export type FeedbackReport = {
   commentColumns: { groups: ReportCommentGroup[] }[];
   customTitle: string;
   customFeedback: { question: string; answers: string[] }[];
+  benchmarkNote: string;
 };
 
 export type FeedbackReportInput = {
@@ -57,6 +58,7 @@ export type FeedbackReportInput = {
   commentColumns: { groups: ReportCommentGroup[] }[];
   customTitle: string;
   customFeedback: { question: string; answers: string[] }[];
+  benchmarkNote?: string;
 };
 
 export const GMC_DOMAIN_DISPLAY: {
@@ -119,6 +121,18 @@ export const stripAppraisalSection = (text: string, header: string): string => {
   }
 
   return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+};
+
+export const GMC_APPRAISAL_TARGET = 4;
+
+/** Plain comparison an appraiser can read without the on-screen chart. */
+export const gmcBenchmarkNote = (averageScore: number): string => {
+  const score = Number(averageScore);
+  if (!Number.isFinite(score) || score <= 0) {
+    return "GMC appraisal target: 4.0 out of 5.";
+  }
+  const relation = score > GMC_APPRAISAL_TARGET ? "above" : score === GMC_APPRAISAL_TARGET ? "equal to" : "below";
+  return `Overall score ${score.toFixed(2)} out of 5. GMC appraisal target: 4.0. This score is ${relation} the target.`;
 };
 
 export const gmcLevelFromScore = (score: number | string): string => {
@@ -211,6 +225,7 @@ export const buildFeedbackReport = (input: FeedbackReportInput): FeedbackReport 
     commentsTitle: input.commentsTitle,
     commentColumns: compactColumns(input.commentColumns),
     customTitle: input.customTitle,
+    benchmarkNote: (input.benchmarkNote ?? "").trim(),
     customFeedback: (input.customFeedback ?? [])
       .map((entry) => ({
         question: entry.question.trim(),
@@ -360,7 +375,8 @@ export const feedbackReportToHtml = (
       h1 { color: #0f172a; margin: 0 0 16px; font-size: 24px; line-height: 1.3; }
       .subtitle { color: #64748b; font-size: 14px; margin-top: 0; line-height: 1.6; }
       .summary-box { background: #f0f9ff; border-left: 4px solid #3b82f6; padding: 15px; margin-bottom: 30px; font-size: 14px; color: #1e3a8a; border-radius: 0 8px 8px 0; }
-      .dashboard { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 30px; background: #f0fdfa; padding: 20px; border-radius: 12px; border: 1px solid #ccfbf1; }
+      .dashboard { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 12px; background: #f0fdfa; padding: 20px; border-radius: 12px; border: 1px solid #ccfbf1; }
+      .benchmark-note { margin: 0 0 24px; color: #115e59; font-size: 13px; }
       .stat-box { text-align: center; }
       .stat-val { display: block; font-size: 24px; font-weight: 800; color: #1fb8cd; }
       .stat-label { font-size: 11px; color: #115e59; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; margin-top: 4px; }
@@ -404,6 +420,7 @@ export const feedbackReportToHtml = (
         )
         .join("")}
     </div>
+    ${report.benchmarkNote ? `<p class="benchmark-note">${escapeHtml(report.benchmarkNote)}</p>` : ""}
     <div class="data-tables">
       <div class="data-table-wrapper large">
         <div class="section-title">${escapeHtml(report.scoreTitle)}</div>

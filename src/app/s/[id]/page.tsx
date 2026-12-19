@@ -77,6 +77,11 @@ export default function PublicSurveyPage() {
         setSubmitting(false);
         return;
     }
+    if (!answers["14"]) {
+        alert("Please choose the appointment type.");
+        setSubmitting(false);
+        return;
+    }
 
     try {
         const res = await fetch('/api/public/psq', {

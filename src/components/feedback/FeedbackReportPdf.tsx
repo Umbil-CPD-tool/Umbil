@@ -25,6 +25,7 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: "center" },
   statValue: { fontFamily: "Helvetica-Bold", fontSize: 14, color: "#0f766e" },
   statLabel: { fontSize: 8, color: "#115e59", textTransform: "uppercase", marginTop: 2 },
+  benchmark: { fontSize: 9, color: "#115e59", marginBottom: 14 },
   row: { flexDirection: "row", gap: 16, marginBottom: 16 },
   column: { flex: 1 },
   columnWide: { flex: 2 },
@@ -121,6 +122,10 @@ export const FeedbackReportPdf = ({ report }: { report: FeedbackReport }) => {
           </View>
         ))}
       </View>
+
+      {report.benchmarkNote ? (
+        <Text style={styles.benchmark}>{report.benchmarkNote}</Text>
+      ) : null}
 
       <View style={styles.row}>
         <View style={styles.columnWide}>

@@ -43,4 +43,40 @@ describe("calculateAnalytics free text", () => {
     assert.equal(result.textFeedback[0].additional, "Thank you");
     assert.equal(result.appointmentTypes[0].name, "Phone");
   });
+
+  it("counts a missing consultation type so the circle adds up to every response", () => {
+    const scored = (appointment?: string) => ({
+      created_at: "2026-01-02T00:00:00.000Z",
+      answers: {
+        "1": 5,
+        "2": 5,
+        "3": 5,
+        "4": 5,
+        "5": 5,
+        "6": 5,
+        "7": 5,
+        "8": 5,
+        "9": 5,
+        "10": 5,
+        "11": 5,
+        ...(appointment ? { "14": appointment } : {}),
+      },
+    });
+
+    const result = calculateAnalytics([
+      {
+        id: "survey-2",
+        title: "PSQ Cycle Count",
+        created_at: "2026-01-01T00:00:00.000Z",
+        required_responses: 3,
+        psq_responses: [scored("Phone"), scored("Phone"), scored()],
+      },
+    ]);
+
+    const circleTotal = result.appointmentTypes.reduce((sum, row) => sum + row.value, 0);
+    assert.equal(result.stats.totalResponses, 3);
+    assert.equal(circleTotal, 3);
+    assert.equal(result.appointmentTypes.find((row) => row.name === "Phone")?.value, 2);
+    assert.equal(result.appointmentTypes.find((row) => row.name === "Not recorded")?.value, 1);
+  });
 });

@@ -109,11 +109,9 @@ export function calculateAnalytics(surveys: SurveyData[]): AnalyticsResult {
          });
       }
 
-      // 2. Collect Appointment Types (Fixed: Now correctly looks for ID "13")
-      if (answers['14']) {
-          const type = answers['14'];
-          appointmentCounts[type] = (appointmentCounts[type] || 0) + 1;
-      }
+      // 2. Consultation type is optional on older responses. Count a blank as
+      // "Not recorded" so the circle adds up to the same total as the response count.
+      // Only scored responses are included, matching stats.totalResponses.
 
       // 3. Collect Custom Question Answers (Mapped as custom_0, custom_1)
       if (survey.custom_questions) {
@@ -145,6 +143,9 @@ export function calculateAnalytics(surveys: SurveyData[]): AnalyticsResult {
         const avg = responseTotal / responseQCount;
         surveySum += avg;
         surveyCount++;
+        const rawType = answers['14'];
+        const type = typeof rawType === 'string' && rawType.trim() ? rawType.trim() : 'Not recorded';
+        appointmentCounts[type] = (appointmentCounts[type] || 0) + 1;
       }
     });
 

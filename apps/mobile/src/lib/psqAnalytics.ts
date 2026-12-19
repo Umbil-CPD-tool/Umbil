@@ -102,11 +102,6 @@ export function calculateAnalytics(surveys: SurveyData[]): AnalyticsResult {
           });
         }
 
-        if (answers["14"]) {
-          const type = answers["14"];
-          appointmentCounts[type] = (appointmentCounts[type] || 0) + 1;
-        }
-
         if (survey.custom_questions) {
           survey.custom_questions.forEach((q, idx) => {
             const ans = answers[`custom_${idx}`];
@@ -135,6 +130,9 @@ export function calculateAnalytics(surveys: SurveyData[]): AnalyticsResult {
           const avg = responseTotal / responseQCount;
           surveySum += avg;
           surveyCount++;
+          const rawType = answers["14"];
+          const type = typeof rawType === "string" && rawType.trim() ? rawType.trim() : "Not recorded";
+          appointmentCounts[type] = (appointmentCounts[type] || 0) + 1;
         }
       });
 
