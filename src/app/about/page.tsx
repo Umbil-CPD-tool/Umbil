@@ -62,6 +62,10 @@ const FAQ_ITEMS = [
   {
     q: "How is Umbil different from general AI tools?",
     a: "Umbil is designed specifically for healthcare workflows and clinical learning, combining trusted guideline sources with tools that generate real clinical documentation and capture learning in real time."
+  },
+  {
+    q: "Is Umbil a medical device?",
+    a: "Umbil is not currently classified or certified as a medical device.\n\nUmbil is an AI-powered clinical workflow and learning companion designed by clinicians, for clinicians. It supports healthcare professionals by helping them access and understand clinical information, streamline administrative tasks, prepare clinical documentation and manage their continuing professional development.\n\nUmbil is designed to support clinical practice, not replace professional judgement. It does not independently diagnose patients, prescribe treatments or make clinical decisions. Clinicians remain responsible for reviewing its outputs and making decisions about patient care."
   }
 ];
 
@@ -229,9 +233,19 @@ export default function AboutPage() {
                                     padding: '0 20px 24px 20px', 
                                     animation: 'fadeIn 0.3s ease-in-out'
                                 }}>
-                                    <p className="section-description" style={{ fontSize: '1rem', lineHeight: 1.6, margin: 0 }}>
-                                        {faq.a}
-                                    </p>
+                                    {faq.a.split("\n\n").map((paragraph, paragraphIndex) => (
+                                        <p
+                                            key={paragraphIndex}
+                                            className="section-description"
+                                            style={{
+                                                fontSize: '1rem',
+                                                lineHeight: 1.6,
+                                                margin: paragraphIndex === 0 ? 0 : '12px 0 0'
+                                            }}
+                                        >
+                                            {paragraph}
+                                        </p>
+                                    ))}
                                 </div>
                             )}
                         </div>
