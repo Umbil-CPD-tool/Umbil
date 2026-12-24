@@ -145,18 +145,16 @@ export default function TeachingShareGatherTab({ id, form, responses }: { id: st
     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-12">
       <div>
         <h2 className="text-xl font-bold mb-6 text-[var(--umbil-text)]">Share Form</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
           <div className="space-y-8">
-            <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-2xl p-6 shadow-sm flex flex-col justify-between">
-              <div>
-                <h3 className="font-bold text-lg text-[var(--umbil-text)]">Share via Link</h3>
-                <p className="text-sm text-[var(--umbil-muted)] mb-6">Learners can open this without an Umbil account.</p>
-              </div>
-              <div className="w-full flex gap-2">
+            <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-2xl p-6 shadow-sm">
+              <h3 className="font-bold text-lg text-[var(--umbil-text)] mb-2">Share via Link</h3>
+              <p className="text-sm text-[var(--umbil-muted)] mb-6">Learners can open this without an Umbil account.</p>
+              <div className="w-full flex flex-col sm:flex-row gap-2">
                 <input readOnly value={publicUrl} className="flex-1 min-w-0 bg-[var(--umbil-bg)] border border-[var(--umbil-divider)] rounded-xl px-4 py-3 text-sm text-[var(--umbil-text)] outline-none font-mono" />
                 <button
                   onClick={copyLink}
-                  className="btn btn--outline flex items-center gap-2 shrink-0"
+                  className="btn btn--outline flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
                   style={copiedLink ? { borderColor: 'var(--umbil-brand-teal)', color: 'var(--umbil-brand-teal)', backgroundColor: 'rgba(31, 184, 205, 0.08)' } : {}}
                 >
                   {copiedLink ? <Check size={18} /> : <Copy size={18} />} {copiedLink ? 'Copied' : 'Copy'}
@@ -166,7 +164,7 @@ export default function TeachingShareGatherTab({ id, form, responses }: { id: st
                 <h3 className="font-bold text-[var(--umbil-text)] mb-2">Email invite</h3>
                 <p className="text-sm text-[var(--umbil-muted)] mb-4">Send the anonymous form to a learner who was not in the room, or who needs the link again.</p>
                 <form onSubmit={sendInvite} className="flex flex-col gap-3">
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="email"
                       required
@@ -175,7 +173,7 @@ export default function TeachingShareGatherTab({ id, form, responses }: { id: st
                       placeholder="learner@example.com"
                       className="flex-1 min-w-0 px-4 py-2.5 bg-[var(--umbil-bg)] border border-[var(--umbil-divider)] rounded-xl text-[var(--umbil-text)] outline-none text-sm focus:border-[var(--umbil-brand-teal)]"
                     />
-                    <button type="submit" disabled={sendingInvite || isClosed} className="btn btn--primary flex items-center gap-2 whitespace-nowrap">
+                    <button type="submit" disabled={sendingInvite || isClosed} className="btn btn--primary flex items-center justify-center gap-2 whitespace-nowrap">
                       <Send size={16} /> {sendingInvite ? 'Sending…' : 'Send'}
                     </button>
                   </div>
@@ -185,21 +183,23 @@ export default function TeachingShareGatherTab({ id, form, responses }: { id: st
               </div>
             </div>
 
-            <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-2xl p-6 shadow-sm flex items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-[var(--umbil-brand-teal)]/10 text-[var(--umbil-brand-teal)] rounded-full flex items-center justify-center">
+            <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-2xl p-6 shadow-sm flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="w-12 h-12 shrink-0 bg-[var(--umbil-brand-teal)]/10 text-[var(--umbil-brand-teal)] rounded-full flex items-center justify-center">
                   <Tablet size={24} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="font-bold text-lg text-[var(--umbil-text)]">Kiosk mode</h3>
-                  <p className="text-sm text-[var(--umbil-muted)]">Use one device at the end of the session. It resets for the next learner.</p>
+                  <p className="text-sm text-[var(--umbil-muted)]">Resets for the next learner.</p>
                 </div>
               </div>
-              <button type="button" className="btn btn--outline shrink-0" onClick={() => window.open(`${publicUrl}?kiosk=true`, '_blank')} disabled={isClosed}>
+              <button type="button" className="btn btn--outline shrink-0 self-start sm:self-auto" onClick={() => window.open(`${publicUrl}?kiosk=true`, '_blank')} disabled={isClosed}>
                 Launch kiosk
               </button>
             </div>
+          </div>
 
+          <div className="space-y-8">
             <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-2xl p-6 shadow-sm">
               <h2 className="text-xl font-bold text-[var(--umbil-text)] mb-6">Progress Tracking</h2>
               <div className="flex justify-between items-end mb-4">
@@ -221,15 +221,15 @@ export default function TeachingShareGatherTab({ id, form, responses }: { id: st
                 </div>
               )}
             </div>
-          </div>
 
-          <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-8 flex flex-col items-center justify-center text-center shadow-sm">
-            <h3 className="font-bold text-lg mb-4 flex items-center gap-2 text-[var(--umbil-text)]"><QrCode size={18} className="text-[var(--umbil-brand-teal)]" /> Scan to Start</h3>
-            <div className="bg-white p-2 border border-[var(--umbil-divider)] rounded-lg mb-4">
-              <img src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(publicUrl)}`} alt="QR Code" className="w-32 h-32" />
+            <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-8 flex flex-col items-center text-center shadow-sm">
+              <h3 className="font-bold text-lg mb-4 flex items-center gap-2 text-[var(--umbil-text)]"><QrCode size={18} className="text-[var(--umbil-brand-teal)]" /> Scan to Start</h3>
+              <div className="bg-white p-2 border border-[var(--umbil-divider)] rounded-lg mb-4">
+                <img src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(publicUrl)}`} alt="QR Code" className="w-32 h-32" />
+              </div>
+              <p className="text-xs text-[var(--umbil-muted)] mb-4">Display this at the end of the teaching session.</p>
+              <button onClick={printQR} className="text-xs font-bold text-[var(--umbil-brand-teal)] hover:underline">Print QR Card</button>
             </div>
-            <p className="text-xs text-[var(--umbil-muted)] mb-4">Phones on the same Wi-Fi can open this. Display it at the end of the teaching session.</p>
-            <button onClick={printQR} className="text-xs font-bold text-[var(--umbil-brand-teal)] hover:underline">Print QR Card</button>
           </div>
         </div>
       </div>
