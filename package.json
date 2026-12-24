@@ -35,7 +35,7 @@
     "framer-motion": "^12.26.1",
     "jszip": "^3.10.1",
     "langchain": "^0.0.7",
-    "lucide-react": "^0.562.0",
+    "lucide-react": "^1.94.0",
     "next": "^15.5.12",
     "openai": "^6.8.0",
     "react": "19.1.0",
