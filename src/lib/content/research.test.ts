@@ -7,6 +7,7 @@ import {
   RESEARCH_ENTRIES,
   RESEARCH_TALKS,
   byMostRecent,
+  isJbimaPublicationUrl,
   postMentionsUmbilResearch,
 } from "./research";
 
@@ -39,6 +40,9 @@ describe("research catalogue", () => {
     );
     assert.match(jbima?.abstract ?? "", /818 registered clinicians/);
     assert.equal(jbima?.links?.[1]?.label, "LinkedIn");
+    assert.equal(isJbimaPublicationUrl(jbima?.links?.[0]?.href ?? ""), true);
+    assert.equal(isJbimaPublicationUrl("https://evil.example/jbima.com/article"), false);
+    assert.equal(isJbimaPublicationUrl("https://jbima.com.evil.example/article"), false);
   });
 
   it("links conference presentations to their public record", () => {

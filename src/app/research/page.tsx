@@ -10,6 +10,7 @@ import {
   RESEARCH_ENTRIES,
   RESEARCH_TALKS,
   byMostRecent,
+  isJbimaPublicationUrl,
   postMentionsUmbilResearch,
 } from "@/lib/content/research";
 import { ORGANIZATION_ID, SITE_URL } from "@/lib/seo/siteSchema";
@@ -36,7 +37,7 @@ export default async function ResearchPage() {
       "Academic publications, conference presentations, and research writing from Umbil.",
     publisher: { "@id": ORGANIZATION_ID },
     hasPart: researchEntries.map((entry) => ({
-      "@type": entry.links?.some((link) => link.href.includes("jbima.com")) ? "ScholarlyArticle" : "CreativeWork",
+      "@type": entry.links?.some((link) => isJbimaPublicationUrl(link.href)) ? "ScholarlyArticle" : "CreativeWork",
       name: entry.titles[0],
       author: entry.authors,
       publisher: entry.venue,

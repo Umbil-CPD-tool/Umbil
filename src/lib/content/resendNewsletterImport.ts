@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import * as parse5 from "parse5";
 import TurndownService from "turndown";
 import { NEWSLETTER_TAG, normalizeTag, reservedPostSlugSet, slugifyPostTitle } from "./postSchema";
 
@@ -123,38 +123,88 @@ export function stripHiddenEmailChars(value: string) {
     .trim();
 }
 
-export function cleanNewsletterHtml(html: string) {
-  const $ = cheerio.load(html);
-  $("script, style, noscript, iframe").remove();
+type HtmlNode = parse5.DefaultTreeAdapterMap["node"];
+type HtmlElement = parse5.DefaultTreeAdapterMap["element"];
 
-  $("img").each((_, el) => {
-    const img = $(el);
-    const width = img.attr("width");
-    const height = img.attr("height");
-    const src = img.attr("src") ?? "";
+const REMOVED_TAGS = new Set(["script", "style", "noscript", "iframe"]);
+const UNSUBSCRIBE_WRAPPERS = new Set(["p", "td", "div", "li", "table"]);
+
+const isElement = (node: HtmlNode): node is HtmlElement => "tagName" in node;
+
+const attr = (element: HtmlElement, name: string) =>
+  element.attrs.find((item) => item.name === name)?.value;
+
+const textContent = (node: HtmlNode): string => {
+  if ("value" in node) return node.value;
+  if (!("childNodes" in node)) return "";
+  return node.childNodes.map(textContent).join("");
+};
+
+const parentOf = (node: HtmlNode) => ("parentNode" in node ? node.parentNode : null);
+
+const removeNode = (node: HtmlNode) => {
+  const parent = parentOf(node);
+  if (!parent || !("childNodes" in parent)) return;
+  parent.childNodes = parent.childNodes.filter((child: HtmlNode) => child !== node);
+};
+
+const closestWrapper = (element: HtmlElement) => {
+  let current: HtmlNode | null = parentOf(element);
+  while (current && isElement(current)) {
+    if (UNSUBSCRIBE_WRAPPERS.has(current.tagName)) return current;
+    current = parentOf(current);
+  }
+  return null;
+};
+
+const walkElements = (node: HtmlNode, visit: (element: HtmlElement) => void) => {
+  if (isElement(node)) visit(node);
+  if (!("childNodes" in node)) return;
+  for (const child of [...node.childNodes]) {
+    walkElements(child, visit);
+  }
+};
+
+export function cleanNewsletterHtml(html: string) {
+  const document = parse5.parse(html);
+
+  walkElements(document, (element) => {
+    if (REMOVED_TAGS.has(element.tagName)) {
+      removeNode(element);
+    }
+  });
+
+  walkElements(document, (element) => {
+    if (element.tagName !== "img") return;
+    const width = attr(element, "width");
+    const height = attr(element, "height");
+    const src = attr(element, "src") ?? "";
     const isTrackingPixel =
       (width === "1" && height === "1") ||
       /pixel|tracking|open\.gif|r\.resend/i.test(src);
     if (isTrackingPixel) {
-      img.remove();
+      removeNode(element);
     }
   });
 
-  $("a").each((_, el) => {
-    const anchor = $(el);
-    const href = anchor.attr("href") ?? "";
-    const text = anchor.text();
+  walkElements(document, (element) => {
+    if (element.tagName !== "a") return;
+    const href = attr(element, "href") ?? "";
+    const text = textContent(element);
     if (/unsubscribe|manage (your )?preferences|email-preferences/i.test(`${href} ${text}`)) {
-      const wrapper = anchor.closest("p, td, div, li, table");
-      if (wrapper.length) {
-        wrapper.remove();
-      } else {
-        anchor.remove();
-      }
+      removeNode(closestWrapper(element) ?? element);
     }
   });
 
-  let output = $("body").html() ?? $.root().html() ?? "";
+  const body = (() => {
+    let found: HtmlElement | null = null;
+    walkElements(document, (element) => {
+      if (!found && element.tagName === "body") found = element;
+    });
+    return found;
+  })();
+
+  let output = parse5.serialize(body ?? document);
   output = output
     .replace(/\{\{\{[^}]+\}\}\}/g, "")
     .replace(/\{\{[^}]+\}\}/g, "")
