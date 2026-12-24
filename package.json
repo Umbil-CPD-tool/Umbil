@@ -33,7 +33,7 @@
     "cheerio": "^1.0.0",
     "date-fns": "^3.3.1",
     "framer-motion": "^12.26.1",
-    "jszip": "^3.10.1",
+    "jszip": "^3.10.2",
     "langchain": "^0.0.7",
     "lucide-react": "^0.562.0",
     "next": "^15.5.12",
