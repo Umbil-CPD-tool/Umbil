@@ -200,6 +200,7 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
                             {showBlogNew && <span className="footer-new-pill">New</span>}
                         </a>
                     </li>
+                    <li><a href="/research" className="footer-link" onClick={onClose}>Research</a></li>
                     <li><a href="/about" className="footer-link" onClick={onClose}>About</a></li>
                     <li><button type="button" onClick={handleStartTour} className="footer-link">Quick Tour</button></li>
                     <li><a href="/settings/contact" className="footer-link" onClick={onClose}>Contact</a></li>

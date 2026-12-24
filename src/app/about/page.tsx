@@ -120,6 +120,18 @@ export default function AboutPage() {
           </div>
         </div>
 
+        <div className="card" style={{ marginBottom: 20 }}>
+          <div className="card__body" style={{ padding: '32px' }}>
+            <h3 style={{ marginBottom: 24, fontSize: '1.75rem', fontWeight: 700 }}>Research & Publications</h3>
+            <p className="section-description" style={{ marginBottom: 16, fontSize: '1.05rem', lineHeight: 1.6 }}>
+              Research is central to what we are building. We collaborate with medical students, doctors and other healthcare professionals, sharing our findings through academic publications and national and international conferences.
+            </p>
+            <Link href="/research" style={{ fontWeight: 600, color: 'var(--umbil-brand-teal)', textDecoration: 'underline' }}>
+              View our research
+            </Link>
+          </div>
+        </div>
+
         {/* Who uses Umbil - Reduced marginBottom to 20 */}
         <div className="card" style={{ marginBottom: 20 }}>
           <div className="card__body" style={{ padding: '32px' }}>

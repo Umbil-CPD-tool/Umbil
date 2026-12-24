@@ -27,6 +27,9 @@ export const BlogSectionNav = ({ tags, active }: BlogSectionNavProps) => {
       >
         Newsletter
       </Link>
+      <Link href="/research" className={chipClass(false)}>
+        Research
+      </Link>
       {otherTags.map((tag) => (
         <Link
           key={tag}
