@@ -29,7 +29,7 @@
     "@supabase/supabase-js": "^2.89.0",
     "@tavily/core": "^0.5.13",
     "@vercel/analytics": "^1.5.0",
-    "ai": "^5.0.89",
+    "ai": "^7.1.17",
     "cheerio": "^1.0.0",
     "date-fns": "^3.3.1",
     "framer-motion": "^12.26.1",
