@@ -19,7 +19,7 @@ import { recordConversionEvent } from "@/lib/analytics/recordConversionEvent";
 import { channelFromHeader } from "@/lib/analytics/conversionFunnel";
 import { ensureStudentPro } from "@/lib/studentPro";
 import { settleAccess } from "@/lib/billing/complimentary";
-import { FREE_TOOL_LIMIT, TOOL_USAGE_FEATURE } from "@umbil/shared";
+import { FREE_TOOL_LIMIT, TOOL_USAGE_FEATURE, redactClinicalIdentifiers } from "@umbil/shared";
 import { supabase } from "@/lib/supabase";
 import { supabaseService } from "@/lib/supabaseService"; 
 import type { ToolId, ReferralMode } from "@/lib/tools/types";
@@ -140,12 +140,14 @@ export async function POST(req: NextRequest) {
        return NextResponse.json({ error: "LIMIT_REACHED" }, { status: 403, headers: CORS_HEADERS });
     }
 
-    const { toolType, input, signerName, signerRole, referralMode, targetLanguage } = body;
+    const { toolType, input: rawInput, signerName, signerRole, referralMode, targetLanguage } = body;
     const config = TOOLS[toolType as ToolId];
 
-    if (!input || !config) {
+    if (!rawInput || !config) {
       return NextResponse.json({ error: `Invalid input or tool type: ${toolType}` }, { status: 400, headers: CORS_HEADERS });
     }
+
+    const input = redactClinicalIdentifiers(rawInput);
 
     const [settled, memoryProfile] = await Promise.all([
       settleAccess(userId),

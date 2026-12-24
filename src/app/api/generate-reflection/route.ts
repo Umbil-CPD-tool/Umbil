@@ -8,7 +8,7 @@ import { recordConversionEvent } from "@/lib/analytics/recordConversionEvent";
 import { channelFromHeader } from "@/lib/analytics/conversionFunnel";
 import { CORS_HEADERS, corsPreflight, withCors } from "@/lib/cors";
 import { appraisalPackSystemInstructions } from "@/lib/appraisalAi";
-import { STUDENT_PRO_OFFER } from "@umbil/shared";
+import { STUDENT_PRO_OFFER, redactClinicalIdentifiers } from "@umbil/shared";
 import { ensureStudentPro } from "@/lib/studentPro";
 import { settleAccess } from "@/lib/billing/complimentary";
 import { loadLearningPrompt } from "@/lib/learningMemory";
@@ -30,6 +30,14 @@ const clip = (value: unknown, max = 240): string => {
   if (text.length <= max) return text;
   return `${text.slice(0, max).trim()}…`;
 };
+
+const safeText = (value: unknown): string =>
+  redactClinicalIdentifiers(String(value ?? ""));
+
+const safeList = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map((item) => (typeof item === "string" ? redactClinicalIdentifiers(item) : item))
+    : value;
 
 export const runtime = 'edge';
 
@@ -66,7 +74,11 @@ export async function POST(req: NextRequest) {
     };
 
     const body = await req.json();
-    const { mode, userNotes, context } = body;
+    const { mode } = body;
+    const userNotes = safeText(body.userNotes);
+    const context = body.context && typeof body.context === "object"
+      ? { ...body.context, question: safeText(body.context.question) }
+      : body.context;
     const isAppraisalMode =
       mode === 'psq_analysis' ||
       mode === 'executive_summary' ||
@@ -126,7 +138,10 @@ export async function POST(req: NextRequest) {
 
         const commentList = (value: unknown) =>
           Array.isArray(value)
-            ? value.filter((c: unknown) => typeof c === "string" && c.trim()).slice(0, 24)
+            ? value
+                .filter((c: unknown) => typeof c === "string" && c.trim())
+                .slice(0, 24)
+                .map((c: string) => redactClinicalIdentifiers(c))
             : [];
         const goodComments = commentList(comments);
         const improveComments = commentList(body.improveComments);
@@ -184,7 +199,7 @@ export async function POST(req: NextRequest) {
         - Average Score: ${stats.averageScore}/5.0
         - Top Domain: ${strengths}
         - Lowest Domain: ${weaknesses}
-        - Patient Comments: ${JSON.stringify(comments)}
+        - Patient Comments: ${JSON.stringify(safeList(comments))}
         
         USER NOTES: "${userNotes || ''}"
         `;
@@ -216,7 +231,7 @@ export async function POST(req: NextRequest) {
       - Average Score: ${stats?.averageScore}/5.0
       - Top Domain: ${strengths}
       - Lowest Domain: ${weaknesses}
-      - Patient Comments (Sample): ${JSON.stringify(comments)}
+      - Patient Comments (Sample): ${JSON.stringify(safeList(comments))}
       `;
     
     } else if (mode === 'personalise') {
@@ -249,9 +264,9 @@ export async function POST(req: NextRequest) {
 
     } else if (mode === 'guided_reflection' || mode === 'structured_reflection') {
       const prompts = body.prompts ?? {};
-      const learned = String(prompts.learned ?? "").trim();
-      const differently = String(prompts.differently ?? "").trim();
-      const learningNeeds = String(prompts.learningNeeds ?? "").trim();
+      const learned = safeText(prompts.learned).trim();
+      const differently = safeText(prompts.differently).trim();
+      const learningNeeds = safeText(prompts.learningNeeds).trim();
       const isGuided = mode === 'guided_reflection';
       const topic = clip(context?.question, 160);
       selectedModel = FAST_MODEL;
@@ -303,7 +318,7 @@ Still to learn: ${learningNeeds || "(blank)"}
       Write a generic educational reflection based on the Q&A below.
       STRICTLY PLAIN TEXT. No markdown.
       `;
-      contextContent = `Question: ${clip(body.question, 200)}\nAnswer: ${clip(body.answer, 400)}\nNotes: ${clip(userNotes, 400)}`;
+      contextContent = `Question: ${clip(safeText(body.question), 200)}\nAnswer: ${clip(safeText(body.answer), 400)}\nNotes: ${clip(userNotes, 400)}`;
     }
 
     const skipLearningContext = new Set([

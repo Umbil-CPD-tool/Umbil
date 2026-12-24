@@ -185,7 +185,7 @@ export function CaptureLearning() {
           Evidence Your Learning <br className="hidden md:block"/> Without the Paperwork
         </h2>
         <p className="text-lg text-slate-600 dark:text-slate-400 leading-relaxed mb-10 max-w-2xl mx-auto">
-          Umbil passively suggests learning points from your cases. Log them to your portfolio with one click.
+          Umbil passively suggests learning points from your cases. Log them to your portfolio with one click. Export the record and upload it to FourteenFish, Agilio Clarity, SOAR, or Turas. Umbil sits alongside those portfolios.
         </p>
         
         <Link href="/dashboard" className="inline-flex items-center gap-2 text-[var(--umbil-brand-teal)] font-bold hover:gap-4 transition-all">

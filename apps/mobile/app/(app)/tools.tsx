@@ -1,4 +1,4 @@
-import { WORKFLOW_TOOLS, type WorkflowToolId } from "@umbil/shared";
+import { WORKFLOW_TOOLS, redactClinicalIdentifiers, type WorkflowToolId } from "@umbil/shared";
 import { showLimitReached, showProLimitAlert } from "@/lib/proLimitAlert";
 import { useHeaderHeight } from "@react-navigation/elements";
 import * as Clipboard from "expo-clipboard";
@@ -220,6 +220,8 @@ export default function ToolsScreen() {
 
   const generate = async () => {
     if (!input.trim() || loading) return;
+    const safeInput = redactClinicalIdentifiers(input.trim());
+    setInput(safeInput);
     setLoading(true);
     setError(null);
     setOutput("");
@@ -227,13 +229,13 @@ export default function ToolsScreen() {
     setEditing(false);
     setShowHistory(false);
     setTriageMeta(
-      toolId === "digital_triage" ? analyzeTriageInput(input) : null
+      toolId === "digital_triage" ? analyzeTriageInput(safeInput) : null
     );
 
     try {
       const final = await streamTool({
         toolType: toolId,
-        input: input.trim(),
+        input: safeInput,
         signerName,
         signerRole,
         referralMode: toolId === "referral" ? referralMode : "detailed",
@@ -248,7 +250,7 @@ export default function ToolsScreen() {
           user_id: user.id,
           tool_id: toolId,
           tool_name: active.label,
-          input: input.trim(),
+          input: safeInput,
           output: final,
         });
         void refreshHistory();

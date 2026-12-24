@@ -37,7 +37,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How does Umbil help with appraisal and portfolio learning?",
-    a: "Umbil captures learning automatically while clinicians work. Clinical questions can be converted into structured learning entries that can later be exported for appraisal, portfolio, or training requirements."
+    a: "Umbil captures learning automatically while clinicians work. Clinical questions can be converted into structured learning entries that can later be exported for appraisal, portfolio, or training requirements. The export can be uploaded to FourteenFish, Agilio Clarity, SOAR, or Turas. Umbil does not replace those portfolios."
   },
   {
     q: "Is Umbil useful for medical students and trainees?",
@@ -106,7 +106,7 @@ export default function AboutPage() {
               Modern healthcare is information dense and administratively heavy. Clinicians often work across multiple systems, search several guideline sources, and spend large amounts of time producing referral letters, documentation, patient information, and portfolio learning records. Umbil was created to reduce this friction by bringing key clinical workflows into one place.
             </p>
             <p className="section-description" style={{ marginBottom: 16, fontSize: '1.05rem', lineHeight: 1.6 }}>
-              The platform helps clinicians retrieve trusted guidance from NICE and SIGN, draft structured clinical documentation in seconds, generate patient friendly advice, and capture clinical learning automatically while working. The aim is simple: reduce cognitive load, save time, and allow clinicians to focus more fully on patient care.
+              The platform helps clinicians retrieve trusted guidance from NICE and SIGN, draft structured clinical documentation in seconds, generate patient friendly advice, and capture clinical learning automatically while working. Learning can be exported and uploaded to FourteenFish, Agilio Clarity, SOAR, or Turas. The aim is simple: reduce cognitive load, save time, and allow clinicians to focus more fully on patient care.
             </p>
             <p className="section-description" style={{ fontSize: '1.05rem', lineHeight: 1.6 }}>
               Umbil is designed for use across the entire clinical career journey, from medical school to senior practice, supporting both learning and real time clinical work.
