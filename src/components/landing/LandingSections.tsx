@@ -226,7 +226,7 @@ export function TrustFooter() {
              <div>
                <h4 className="text-slate-200 font-bold mb-1">UK Guidelines</h4>
                <p className="text-sm text-slate-500 leading-relaxed">
-                 Trained strictly on NICE, SIGN, and BNF datasets.
+                 Answers draw on NICE, SIGN, and BNF. Check every output against the source.
                </p>
              </div>
            </div>
