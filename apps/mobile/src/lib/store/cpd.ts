@@ -114,7 +114,10 @@ export async function updateCPD(id: string, updates: Partial<CPDEntry>) {
   return { error };
 }
 
-export async function addCPD(entry: Omit<CPDEntry, "id" | "user_id">) {
+export async function addCPD(
+  entry: Omit<CPDEntry, "id" | "user_id">,
+  options?: { exemptFromFreeLimit?: boolean }
+) {
   const {
     data: { session },
   } = await getSupabase().auth.getSession();
@@ -128,7 +131,9 @@ export async function addCPD(entry: Omit<CPDEntry, "id" | "user_id">) {
   }
 
   await getAllowance().catch(() => null);
-  const isAllowed = await checkAndTrackUsage(user.id, CPD_USAGE_FEATURE, FREE_CPD_LIMIT, "monthly");
+  const isAllowed = options?.exemptFromFreeLimit
+    ? true
+    : await checkAndTrackUsage(user.id, CPD_USAGE_FEATURE, FREE_CPD_LIMIT, "monthly");
   if (!isAllowed) {
     void trackFunnelEvent({ event: "limit_reached", surface: "cpd", feature: "cpd", source: "cpd", channel: "app" });
     return { data: null, error: { message: "LIMIT_REACHED" } };

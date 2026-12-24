@@ -63,7 +63,7 @@ export default function PrivacyPage() {
                   <strong>Account Information:</strong> When you sign up, we collect your email address and authentication credentials (managed securely via Supabase), plus the professional details you choose to add — name, role/grade (which may include specialty), UK nation, and workplace setting.
                 </li>
                 <li>
-                  <strong>Appraisal Tools (PSQ & MSF):</strong> The app collects patient survey data for the Patient Satisfaction Questionnaire (PSQ) and doctor or staff survey data for the Multi-Source Feedback (MSF). <strong>All of this data is strictly anonymized.</strong> To prevent the identification of individual patients or colleagues, the only personal information tracked and stored alongside an individual survey submission is the specific date the survey was entered. No identifiable patient details are recorded.
+                  <strong>Appraisal Tools (PSQ, MSF & Teaching Feedback):</strong> The app collects patient survey data for the Patient Satisfaction Questionnaire (PSQ), doctor or staff survey data for the Multi-Source Feedback (MSF), and learner survey data for Teaching Feedback. <strong>All of this data is strictly anonymized.</strong> To prevent the identification of individual patients, colleagues or learners, the only personal information tracked and stored alongside an individual survey submission is the specific date the survey was entered. No identifiable patient or learner details are recorded.
                 </li>
                 <li>
                   <strong>Usage Data:</strong> We store the reflections, PDP goals, and clinical questions you generate to build your personal learning portfolio. 
@@ -139,7 +139,7 @@ export default function PrivacyPage() {
                 We retain your personal profile data, CPD logs, and anonymized appraisal cycles only for as long as your account remains active with us. This ensures your historical data is reliably available for your annual appraisals.
               </p>
               <p>
-                You may delete your account via the <strong>Settings</strong> page. That removes your profile and the chat, CPD, PDP, tool history, memories, and PSQ/MSF records stored against it. A content report you submitted may be kept so we can review the issue. Deletion does not reach copies already sent to an AI provider.
+                You may delete your account via the <strong>Settings</strong> page. That removes your profile and the chat, CPD, PDP, tool history, memories, and PSQ/MSF/Teaching Feedback records stored against it. A content report you submitted may be kept so we can review the issue. Deletion does not reach copies already sent to an AI provider.
               </p>
             </section>
 
@@ -148,7 +148,7 @@ export default function PrivacyPage() {
               <h2 className="text-xl font-semibold mb-3 text-teal-600">8. Your Rights (UK GDPR)</h2>
               <p className="mb-2">Under the UK Data Protection Act 2018, you have robust rights regarding your information:</p>
               <ul className="list-disc pl-5 space-y-2">
-                <li><strong>Right of Access:</strong> Request a copy of all data we hold about you (you can export your CPD and PSQ reports directly from the app).</li>
+                <li><strong>Right of Access:</strong> Request a copy of all data we hold about you (you can export your CPD, PSQ and Teaching Feedback reports directly from the app).</li>
                 <li><strong>Right to Rectification:</strong> Request correction of personal information you believe is inaccurate.</li>
                 <li><strong>Right to Erasure:</strong> Delete your account and completely erase your personal information.</li>
                 <li><strong>Right to Restriction:</strong> Request that we restrict the processing of your personal data under certain conditions.</li>

@@ -248,6 +248,7 @@ export function TrustFooter() {
              <Link href="/clinical-documentation-assistant" className="hover:text-emerald-400 transition-colors">Documentation Assistant</Link>
              <Link href="/msf-appraisals" className="hover:text-emerald-400 transition-colors">Multi-source Feedback (MSF)</Link>
              <Link href="/psq-appraisals" className="hover:text-emerald-400 transition-colors">Patient Satisfaction (PSQ)</Link>
+             <Link href="/teaching-feedback" className="hover:text-emerald-400 transition-colors">Teaching Feedback</Link>
           </div>
         </div>
 

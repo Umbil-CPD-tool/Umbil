@@ -50,6 +50,26 @@ export const CANONICAL_SITE_ORIGIN = "https://umbil.co.uk";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
+export const isLocalHostname = (hostname: string): boolean => LOCAL_HOSTS.has(hostname);
+
+/**
+ * Learner links use the site they are actually being served from.
+ * A local preview can be rewritten to a same-network address so a phone can open the QR code.
+ * Rewriting that preview to umbil.co.uk points at a site that does not have the page yet.
+ */
+export const publicShareOrigin = (currentOrigin: string, reachableHost?: string | null): string => {
+  try {
+    const url = new URL(currentOrigin);
+    if (isLocalHostname(url.hostname) && reachableHost) {
+      const port = url.port ? `:${url.port}` : "";
+      return `${url.protocol}//${reachableHost}${port}`;
+    }
+    return url.origin;
+  } catch {
+    return CANONICAL_SITE_ORIGIN;
+  }
+};
+
 /**
  * Turn an env value into an http(s) origin Stripe will accept as return_url.
  * Common Vercel mistakes (missing protocol, quotes, trailing space) otherwise

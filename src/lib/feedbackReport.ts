@@ -94,7 +94,7 @@ const cleanList = (items: string[] | undefined): string[] =>
   (items ?? []).map((item) => item.trim()).filter(Boolean);
 
 /** Download name uses the cycle title, for example "PSQ Cycle 2026". */
-export const cycleReportFileName = (kind: "PSQ" | "MSF", title: string): string => {
+export const cycleReportFileName = (kind: "PSQ" | "MSF" | "TF", title: string): string => {
   const clean = String(title || "Report")
     .replace(/[\\/:*?"<>|]+/g, "")
     .replace(/\s+/g, " ")
@@ -327,7 +327,7 @@ export const feedbackReportToHtml = (
     ? sanitizeReflectionHtml(report.reflection)
     : "";
   const reflection = safeReflection
-    ? `<div class="reflection-box print-section keep-together"><h3>Reflection</h3><div class="reflection-html">${safeReflection}</div></div>`
+    ? `<div class="reflection-box print-section"><h3>Reflection</h3><div class="reflection-html">${safeReflection}</div></div>`
     : "";
 
   const pdp = report.pdpSuggestions.length
@@ -399,8 +399,8 @@ export const feedbackReportToHtml = (
       .feedback-card.good { background-color: #ecfdf5; border-left-color: #10b981; }
       .feedback-card.improve { background-color: #fffbeb; border-left-color: #f59e0b; }
       .comment-section { margin-bottom: 20px; }
-      .reflection-box { background: #fff7ed; border: 1px solid #fed7aa; padding: 25px; border-radius: 8px; margin-bottom: 30px; }
-      .reflection-box h3 { margin-top: 0; }
+      .reflection-box { background: #fff7ed; border: 1px solid #fed7aa; padding: 25px; border-radius: 8px; margin-bottom: 30px; break-inside: auto; page-break-inside: auto; }
+      .reflection-box h3 { margin-top: 0; break-after: avoid; page-break-after: avoid; }
       .reflection-html { font-size: 14px; color: #431407; }
       .reflection-html p, .reflection-html div { margin: 0 0 0.6em; }
       .reflection-html ul, .reflection-html ol { margin: 0.4em 0 0.8em 1.2em; }

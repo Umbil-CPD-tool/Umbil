@@ -126,7 +126,7 @@ export default function TermsPage() {
                   <strong>Our Content:</strong> The Service and its original content, RAG (Retrieval-Augmented Generation) knowledge bases, features, and functionality are and will remain the exclusive property of Mastering Medicine Ltd.
                 </li>
                 <li>
-                  <strong>User Content & Appraisals:</strong> You retain full ownership of the learning logs, reflections, and anonymized appraisal cycles (PSQ/MSF) you generate. By using Umbil, you grant us a limited, non-exclusive, royalty-free licence to store and process this data solely to provide you with the Service, strictly in accordance with our Privacy Policy.
+                  <strong>User Content & Appraisals:</strong> You retain full ownership of the learning logs, reflections, and anonymized appraisal cycles (PSQ/MSF/Teaching Feedback) you generate. By using Umbil, you grant us a limited, non-exclusive, royalty-free licence to store and process this data solely to provide you with the Service, strictly in accordance with our Privacy Policy.
                 </li>
               </ul>
             </section>

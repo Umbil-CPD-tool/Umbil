@@ -56,6 +56,8 @@ Each of those views is `security_invoker`. `v_users` includes email addresses. `
 | psq_surveys | Doctors can view, create, update, delete own | SELECT, INSERT, UPDATE, DELETE | own `user_id` |
 | psq_surveys | Public can view surveys | SELECT | public, all rows |
 | tool_drafts | select, insert, update, delete own | all four | own `user_id` |
+| teaching_feedback_forms | Educators manage own forms | SELECT, INSERT, UPDATE, DELETE | authenticated, own `user_id` |
+| teaching_feedback_responses | Educators can view responses to their teaching feedback forms | SELECT | authenticated, form owned by `auth.uid()` |
 | tool_history | select, insert own | SELECT, INSERT | own `user_id` |
 | usage_tracking | select, insert, update, and an ALL policy | own rows | own `user_id` |
 
@@ -64,3 +66,4 @@ Each of those views is `security_invoker`. `v_users` includes email addresses. `
 - `psq_surveys` “Public can view surveys” is `USING (true)`. Confirm the public survey page needs every column. If it does not, narrow the policy.
 - `msf_cycles` “Users can manage their own msf cycles” is `ALL` without a separate `WITH CHECK`. Postgres uses the `USING` expression for the check. Confirm an owner cannot change `user_id`.
 - `app_analytics`, `page_visits`, and anonymous PSQ/MSF inserts are public on purpose. Abuse control is the application rate limit, which is still in-memory.
+- Teaching Feedback public reads and inserts go through the service-role API. `anon` has no grant on `teaching_feedback_forms` or `teaching_feedback_responses`.

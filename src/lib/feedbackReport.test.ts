@@ -83,6 +83,7 @@ describe("feedback report export", () => {
     assert.equal(cycleReportFileName("PSQ", "PSQ Cycle 2026"), "PSQ Cycle 2026");
     assert.equal(cycleReportFileName("MSF", "June MSF"), "MSF June MSF");
     assert.equal(cycleReportFileName("MSF", "A/B: test"), "MSF AB test");
+    assert.equal(cycleReportFileName("TF", "Cardiology tutorial"), "TF Cardiology tutorial");
   });
 
   it("states the GMC target beside the overall score", () => {

@@ -182,3 +182,112 @@ export async function updateMsfCustomQuestions(
     .update({ custom_questions: customQuestions.slice(0, 2) })
     .eq("id", id);
 }
+
+export type TeachingFeedbackForm = {
+  id: string;
+  user_id: string;
+  title: string;
+  activity_date: string;
+  activity_type: string;
+  status: string | null;
+  created_at: string;
+  clinician_reflection?: string | null;
+  optional_questions?: string[] | null;
+  custom_questions?: string[] | null;
+  teaching_feedback_responses?: { count: number }[];
+};
+
+export type TeachingFeedbackResponseRow = {
+  id?: string;
+  answers?: Record<string, unknown> | null;
+  created_at?: string;
+};
+
+export type TeachingFeedbackFormWithResponses = Omit<TeachingFeedbackForm, "teaching_feedback_responses"> & {
+  teaching_feedback_responses: TeachingFeedbackResponseRow[];
+};
+
+export async function listTeachingFeedbackForms(): Promise<TeachingFeedbackForm[]> {
+  const {
+    data: { user },
+  } = await getSupabase().auth.getUser();
+  if (!user) return [];
+
+  const { data, error } = await getSupabase()
+    .from("teaching_feedback_forms")
+    .select("*, teaching_feedback_responses(count)")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error(error);
+    return [];
+  }
+  return (data as TeachingFeedbackForm[]) || [];
+}
+
+export async function createTeachingFeedbackForm(input: {
+  title: string;
+  activityDate: string;
+  activityType: string;
+}) {
+  const {
+    data: { user },
+  } = await getSupabase().auth.getUser();
+  if (!user) return { data: null, error: { message: "Not signed in" } };
+
+  const { data, error } = await getSupabase()
+    .from("teaching_feedback_forms")
+    .insert({
+      user_id: user.id,
+      title: input.title,
+      activity_date: input.activityDate,
+      activity_type: input.activityType,
+      status: "open",
+    })
+    .select()
+    .single();
+
+  return { data, error };
+}
+
+export async function deleteTeachingFeedbackForm(id: string) {
+  return getSupabase().from("teaching_feedback_forms").delete().eq("id", id);
+}
+
+export async function getTeachingFeedbackForm(id: string) {
+  const { data, error } = await getSupabase()
+    .from("teaching_feedback_forms")
+    .select("*, teaching_feedback_responses(id, answers, created_at)")
+    .eq("id", id)
+    .single();
+  return { data: data as TeachingFeedbackFormWithResponses | null, error };
+}
+
+export async function updateTeachingCustomQuestions(id: string, customQuestions: string[]) {
+  return getSupabase()
+    .from("teaching_feedback_forms")
+    .update({ custom_questions: customQuestions.slice(0, 2), updated_at: new Date().toISOString() })
+    .eq("id", id);
+}
+
+export async function updateTeachingOptionalQuestions(id: string, optionalQuestions: string[]) {
+  return getSupabase()
+    .from("teaching_feedback_forms")
+    .update({ optional_questions: optionalQuestions, updated_at: new Date().toISOString() })
+    .eq("id", id);
+}
+
+export async function updateTeachingReflection(id: string, reflection: string) {
+  return getSupabase()
+    .from("teaching_feedback_forms")
+    .update({ clinician_reflection: reflection, updated_at: new Date().toISOString() })
+    .eq("id", id);
+}
+
+export async function closeTeachingFeedbackForm(id: string) {
+  return getSupabase()
+    .from("teaching_feedback_forms")
+    .update({ status: "closed", updated_at: new Date().toISOString() })
+    .eq("id", id);
+}

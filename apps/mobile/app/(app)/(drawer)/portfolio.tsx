@@ -22,24 +22,29 @@ import { getMyProfile } from "@/lib/profile";
 import {
   createMsfCycle,
   createPsqSurvey,
+  createTeachingFeedbackForm,
   deleteMsfCycle,
   deletePsqSurvey,
+  deleteTeachingFeedbackForm,
   listMsfCycles,
   listPsqSurveys,
+  listTeachingFeedbackForms,
   type MsfCycle,
   type PsqSurvey,
+  type TeachingFeedbackForm,
 } from "@/lib/store/appraisals";
+import { TEACHING_ACTIVITY_TYPES } from "@/lib/teachingQuestions";
 import { getCPD } from "@/lib/store/cpd";
 import { addPDP, deletePDP, getPDP } from "@/lib/store/pdp";
 import { useTheme } from "@/providers/ThemeProvider";
 import { radii, spacing, type ColorPalette } from "@/theme/colors";
 import { fonts } from "@/theme/typography";
 
-type Tab = "pdp" | "psq" | "msf";
+type Tab = "pdp" | "psq" | "msf" | "tf";
 
 const parseTab = (value: string | string[] | undefined): Tab | null => {
   const raw = Array.isArray(value) ? value[0] : value;
-  return raw === "pdp" || raw === "psq" || raw === "msf" ? raw : null;
+  return raw === "pdp" || raw === "psq" || raw === "msf" || raw === "tf" ? raw : null;
 };
 
 const TIMELINE_OPTIONS = ["1 month", "3 months", "6 months", "12 months"] as const;
@@ -60,6 +65,7 @@ const PortfolioScreen = () => {
   const [goals, setGoals] = useState<PDPGoal[]>([]);
   const [psq, setPsq] = useState<PsqSurvey[]>([]);
   const [msf, setMsf] = useState<MsfCycle[]>([]);
+  const [teaching, setTeaching] = useState<TeachingFeedbackForm[]>([]);
   const [cpdTags, setCpdTags] = useState<string[]>([]);
 
   const [title, setTitle] = useState("");
@@ -67,22 +73,26 @@ const PortfolioScreen = () => {
   const [activities, setActivities] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [createKind, setCreateKind] = useState<"psq" | "msf">("psq");
+  const [createKind, setCreateKind] = useState<"psq" | "msf" | "tf">("psq");
+  const [activityDate, setActivityDate] = useState(new Date().toISOString().slice(0, 10));
+  const [activityType, setActivityType] = useState<(typeof TEACHING_ACTIVITY_TYPES)[number]>("Lecture");
   const [cycleTitle, setCycleTitle] = useState("");
   const [threshold, setThreshold] = useState(34);
   const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [g, p, m, cpd] = await Promise.all([
+    const [g, p, m, t, cpd] = await Promise.all([
       getPDP(),
       listPsqSurveys(),
       listMsfCycles(),
+      listTeachingFeedbackForms(),
       getCPD(),
     ]);
     setGoals(g);
     setPsq(p);
     setMsf(m);
+    setTeaching(t);
 
     const tagCounts = cpd
       .flatMap((entry) => entry.tags || [])
@@ -125,16 +135,22 @@ const PortfolioScreen = () => {
       ? "Set and track personal development goals for appraisal."
       : tab === "psq"
         ? "Manage your patient (PSQ) feedback cycles for revalidation."
-        : "Gather anonymous feedback from colleagues (MSF) for your appraisal.";
+        : tab === "msf"
+          ? "Gather anonymous feedback from colleagues (MSF) for your appraisal."
+          : "Collect anonymous teaching feedback from learners for your appraisal.";
 
-  const openCreate = (kind: "psq" | "msf") => {
+  const openCreate = (kind: "psq" | "msf" | "tf") => {
     setCreateKind(kind);
     if (kind === "psq") {
       setCycleTitle(`PSQ Cycle ${new Date().getFullYear()}`);
       setThreshold(34);
-    } else {
+    } else if (kind === "msf") {
       setCycleTitle(`MSF Appraisal ${new Date().getFullYear()}`);
       setThreshold(15);
+    } else {
+      setCycleTitle(`Teaching session ${new Date().getFullYear()}`);
+      setActivityDate(new Date().toISOString().slice(0, 10));
+      setActivityType("Lecture");
     }
     setCreateOpen(true);
   };
@@ -210,18 +226,24 @@ const PortfolioScreen = () => {
 
   const createCycle = async () => {
     if (!cycleTitle.trim()) return;
+    if (createKind === "tf" && !/^\d{4}-\d{2}-\d{2}$/.test(activityDate)) {
+      Alert.alert("Enter the teaching date as YYYY-MM-DD.");
+      return;
+    }
     setCreating(true);
     const result =
       createKind === "psq"
         ? await createPsqSurvey(cycleTitle.trim(), threshold)
-        : await createMsfCycle(cycleTitle.trim(), threshold);
+        : createKind === "msf"
+          ? await createMsfCycle(cycleTitle.trim(), threshold)
+          : await createTeachingFeedbackForm({
+              title: cycleTitle.trim(),
+              activityDate,
+              activityType,
+            });
     setCreating(false);
     if (result.error) {
-      Alert.alert(
-        "Error",
-        result.error.message ||
-          `Failed to create ${createKind === "psq" ? "PSQ" : "MSF"} cycle.`
-      );
+      Alert.alert("Error", result.error.message || "Failed to create the form.");
       return;
     }
     setCreateOpen(false);
@@ -242,6 +264,10 @@ const PortfolioScreen = () => {
     router.push({ pathname: "/(app)/msf/[id]", params: { id } });
   };
 
+  const openTeaching = (id: string) => {
+    router.push({ pathname: "/(app)/tf/[id]", params: { id } });
+  };
+
   const renderCycleCard = ({
     kind,
     id,
@@ -252,7 +278,7 @@ const PortfolioScreen = () => {
     isClosed,
     isReady,
   }: {
-    kind: "psq" | "msf";
+    kind: "psq" | "msf" | "tf";
     id: string;
     title: string;
     createdAt: string;
@@ -261,11 +287,19 @@ const PortfolioScreen = () => {
     isClosed: boolean;
     isReady: boolean;
   }) => {
-    const onOpen = () => (kind === "psq" ? openPsq(id) : openMsf(id));
-    const onDelete = () =>
-      kind === "psq" ? confirmDeletePsq(id) : confirmDeleteMsf(id);
+    const onOpen = () => (kind === "psq" ? openPsq(id) : kind === "msf" ? openMsf(id) : openTeaching(id));
+    const onDelete = () => {
+      if (kind === "psq") confirmDeletePsq(id);
+      else if (kind === "msf") confirmDeleteMsf(id);
+      else {
+        Alert.alert("Delete this teaching form?", "This will delete the form AND all learner responses.", [
+          { text: "Cancel", style: "cancel" },
+          { text: "Delete", style: "destructive", onPress: () => { void deleteTeachingFeedbackForm(id).then(load); } },
+        ]);
+      }
+    };
     const iconName =
-      kind === "psq" ? "document-text-outline" : "chatbubble-ellipses-outline";
+      kind === "psq" ? "document-text-outline" : kind === "msf" ? "chatbubble-ellipses-outline" : "school-outline";
 
     return (
       <View key={id} style={styles.cycleCard}>
@@ -298,7 +332,7 @@ const PortfolioScreen = () => {
                     isReady && styles.responsesPillTextReady,
                   ]}
                 >
-                  {count} / {need} Responses
+                  {kind === "tf" ? `${count} ${count === 1 ? "Response" : "Responses"}` : `${count} / ${need} Responses`}
                 </Text>
               </View>
             </View>
@@ -306,20 +340,18 @@ const PortfolioScreen = () => {
         </Pressable>
 
         <View style={styles.cycleActions}>
-          {isReady ? (
-            isPro ? (
-              <Pressable style={styles.reportBtn} onPress={onOpen}>
-                <Text style={styles.reportBtnText}>View Final Report</Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                style={styles.upgradeBtn}
-                onPress={() => router.push("/(app)/pro")}
-              >
-                <Ionicons name="lock-closed" size={14} color={colors.surface} />
-                <Text style={styles.upgradeBtnText}>Upgrade to Pro</Text>
-              </Pressable>
-            )
+          {kind !== "tf" && isReady && !isPro ? (
+            <Pressable
+              style={styles.upgradeBtn}
+              onPress={() => router.push("/(app)/pro")}
+            >
+              <Ionicons name="lock-closed" size={14} color={colors.surface} />
+              <Text style={styles.upgradeBtnText}>Upgrade to Pro</Text>
+            </Pressable>
+          ) : (kind === "tf" ? count > 0 : isReady) ? (
+            <Pressable style={styles.reportBtn} onPress={onOpen}>
+              <Text style={styles.reportBtnText}>{kind === "tf" ? "View Results" : "View Final Report"}</Text>
+            </Pressable>
           ) : (
             <Pressable style={styles.manageLinkWrap} onPress={onOpen}>
               <Text style={styles.manageLink}>Manage & Share Link</Text>
@@ -356,7 +388,7 @@ const PortfolioScreen = () => {
           >
             <Ionicons name="add" size={20} color="#fff" />
             <Text style={styles.hubNewBtnText}>
-              New {tab === "psq" ? "PSQ" : "MSF"} Cycle
+              New {tab === "psq" ? "PSQ Cycle" : tab === "msf" ? "MSF Cycle" : "Teaching Feedback"}
             </Text>
           </Pressable>
         ) : null}
@@ -407,6 +439,28 @@ const PortfolioScreen = () => {
                 numberOfLines={1}
               >
                 My MSF
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setTab("tf")}
+              style={[
+                styles.segmentBtn,
+                tab === "tf" && styles.segmentBtnActive,
+              ]}
+            >
+              <Ionicons
+                name="school-outline"
+                size={18}
+                color={tab === "tf" ? colors.primary : colors.textMuted}
+              />
+              <Text
+                style={[
+                  styles.segmentText,
+                  tab === "tf" && styles.segmentTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                Teaching
               </Text>
             </Pressable>
           </View>
@@ -657,6 +711,45 @@ const PortfolioScreen = () => {
               )}
             </>
           ) : null}
+
+          {tab === "tf" ? (
+            <>
+              <View style={styles.banner}>
+                <View style={styles.bannerCheck}>
+                  <Ionicons name="checkmark" size={18} color={colors.primary} />
+                </View>
+                <View style={styles.bannerCopy}>
+                  <Text style={styles.bannerTitle}>Teaching Feedback</Text>
+                  <Text style={styles.bannerBody}>
+                    Create a form, share a link or QR code, and download the appraisal report completely for free.
+                  </Text>
+                </View>
+              </View>
+              {teaching.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <Text style={styles.emptyTitle}>No teaching feedback forms yet</Text>
+                  <Text style={styles.emptyText}>Create a form to get a unique learner link and QR code.</Text>
+                  <Pressable style={styles.outlineBtn} onPress={() => openCreate("tf")}>
+                    <Text style={styles.outlineBtnText}>Create First Form</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                teaching.map((form) => {
+                  const count = form.teaching_feedback_responses?.[0]?.count ?? 0;
+                  return renderCycleCard({
+                    kind: "tf",
+                    id: form.id,
+                    title: form.title,
+                    createdAt: form.activity_date || form.created_at,
+                    count,
+                    need: 0,
+                    isClosed: form.status === "closed",
+                    isReady: count > 0,
+                  });
+                })
+              )}
+            </>
+          ) : null}
         </ScrollView>
         </KeyboardAvoidingView>
       )}
@@ -673,10 +766,10 @@ const PortfolioScreen = () => {
         >
           <Pressable style={styles.modalCard}>
             <Text style={styles.modalTitle}>
-              Start New {createKind === "psq" ? "PSQ" : "MSF"} Cycle
+              {createKind === "tf" ? "Create Teaching Feedback Form" : `Start New ${createKind === "psq" ? "PSQ" : "MSF"} Cycle`}
             </Text>
 
-            <Text style={styles.label}>Cycle Name</Text>
+            <Text style={styles.label}>{createKind === "tf" ? "Title" : "Cycle Name"}</Text>
             <TextInput
               style={styles.input}
               value={cycleTitle}
@@ -684,12 +777,35 @@ const PortfolioScreen = () => {
               placeholder={
                 createKind === "psq"
                   ? "e.g. PSQ 2026"
-                  : "e.g. MSF Appraisal 2026"
+                  : createKind === "tf"
+                    ? "e.g. Cardiology tutorial"
+                    : "e.g. MSF Appraisal 2026"
               }
               placeholderTextColor={colors.textMuted}
               autoFocus
             />
 
+            {createKind === "tf" ? (
+              <>
+                <Text style={styles.label}>Date</Text>
+                <TextInput
+                  style={styles.input}
+                  value={activityDate}
+                  onChangeText={setActivityDate}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor={colors.textMuted}
+                />
+                <Text style={styles.label}>Type of educational activity</Text>
+                <View style={styles.row}>
+                  {TEACHING_ACTIVITY_TYPES.map((type) => (
+                    <Pressable key={type} onPress={() => setActivityType(type)} style={[styles.chip, activityType === type && styles.chipActive]}>
+                      <Text style={[styles.chipText, activityType === type && styles.chipTextActive]}>{type}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            ) : (
+            <>
             <View style={styles.thresholdHeader}>
               <Text style={styles.label}>
                 {createKind === "psq"
@@ -726,6 +842,8 @@ const PortfolioScreen = () => {
               </Text>
               <Text style={styles.hint}>50</Text>
             </View>
+            </>
+            )}
 
             <View style={styles.modalActions}>
               <Pressable
@@ -740,13 +858,7 @@ const PortfolioScreen = () => {
                 disabled={creating}
               >
                 <Text style={styles.primaryBtnText}>
-                  {creating
-                    ? createKind === "psq"
-                      ? "Creating…"
-                      : "Starting…"
-                    : createKind === "psq"
-                      ? "Create Cycle"
-                      : "Start Cycle"}
+                  {creating ? "Creating…" : createKind === "tf" ? "Create Form" : createKind === "psq" ? "Create Cycle" : "Start Cycle"}
                 </Text>
               </Pressable>
             </View>
