@@ -24,7 +24,7 @@
     "@headlessui/react": "^2.2.9",
     "@mdxeditor/editor": "^4.0.4",
     "@react-email/render": "^2.0.8",
-    "@react-pdf/renderer": "^4.3.2",
+    "@react-pdf/renderer": "^4.9.2",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.89.0",
     "@tavily/core": "^0.5.13",
