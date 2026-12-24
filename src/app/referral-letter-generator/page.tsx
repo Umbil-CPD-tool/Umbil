@@ -17,12 +17,12 @@ export default function ReferralGeneratorPage() {
         "Converts shorthand to professional medical prose automatically.",
         "Structures output into standard NHS referral formats.",
         "Highlights Red Flags clearly to justify urgency.",
-        "Zero patient data retention for full GDPR compliance."
+        "Do not paste patient names, NHS numbers, or other identifiers."
       ]}
       faqs={[
         {
           question: "Is this safe for patient data?",
-          answer: "Yes. Umbil removes patient identifiers client-side before processing. We do not store patient data."
+          answer: "Do not enter patient names, NHS numbers, dates of birth, or other identifiers. Notes are sent to our AI provider to draft the letter, and a copy can be stored in your account so you can revisit it. Delete the account in Settings to erase the records Umbil holds."
         },
         {
           question: "Can I use this for 2WW referrals?",

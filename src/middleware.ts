@@ -60,6 +60,7 @@ export async function middleware(request: NextRequest) {
     "/settings",
     "/psq",
     "/msf",
+    "/tf",
   ];
 
   // Exact segment match only. A plain startsWith would also catch the public

@@ -62,6 +62,10 @@ const FAQ_ITEMS = [
   {
     q: "How is Umbil different from general AI tools?",
     a: "Umbil is designed specifically for healthcare workflows and clinical learning, combining trusted guideline sources with tools that generate real clinical documentation and capture learning in real time."
+  },
+  {
+    q: "Is Umbil a medical device?",
+    a: "Umbil is not currently classified or certified as a medical device.\n\nUmbil is an AI-powered clinical workflow and learning companion designed by clinicians, for clinicians. It supports healthcare professionals by helping them access and understand clinical information, streamline administrative tasks, prepare clinical documentation and manage their continuing professional development.\n\nUmbil is designed to support clinical practice, not replace professional judgement. It does not independently diagnose patients, prescribe treatments or make clinical decisions. Clinicians remain responsible for reviewing its outputs and making decisions about patient care."
   }
 ];
 
@@ -117,6 +121,18 @@ export default function AboutPage() {
             <p className="section-description" style={{ fontSize: '1.05rem', lineHeight: 1.6 }}>
               Our mission is to make clinical work simpler, faster, and safer by embedding intelligent workflow support directly into everyday practice. By reducing unnecessary administrative burden and improving access to trusted clinical knowledge, Umbil helps clinicians spend more time where it matters most, with patients.
             </p>
+          </div>
+        </div>
+
+        <div className="card" style={{ marginBottom: 20 }}>
+          <div className="card__body" style={{ padding: '32px' }}>
+            <h3 style={{ marginBottom: 24, fontSize: '1.75rem', fontWeight: 700 }}>Research & Publications</h3>
+            <p className="section-description" style={{ marginBottom: 16, fontSize: '1.05rem', lineHeight: 1.6 }}>
+              Research is central to what we are building. We collaborate with medical students, doctors and other healthcare professionals, sharing our findings through academic publications and national and international conferences.
+            </p>
+            <Link href="/research" style={{ fontWeight: 600, color: 'var(--umbil-brand-teal)', textDecoration: 'underline' }}>
+              View our research
+            </Link>
           </div>
         </div>
 
@@ -217,9 +233,19 @@ export default function AboutPage() {
                                     padding: '0 20px 24px 20px', 
                                     animation: 'fadeIn 0.3s ease-in-out'
                                 }}>
-                                    <p className="section-description" style={{ fontSize: '1rem', lineHeight: 1.6, margin: 0 }}>
-                                        {faq.a}
-                                    </p>
+                                    {faq.a.split("\n\n").map((paragraph, paragraphIndex) => (
+                                        <p
+                                            key={paragraphIndex}
+                                            className="section-description"
+                                            style={{
+                                                fontSize: '1rem',
+                                                lineHeight: 1.6,
+                                                margin: paragraphIndex === 0 ? 0 : '12px 0 0'
+                                            }}
+                                        >
+                                            {paragraph}
+                                        </p>
+                                    ))}
                                 </div>
                             )}
                         </div>

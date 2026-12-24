@@ -22,9 +22,10 @@ export async function DELETE(req: NextRequest) {
   try {
     const userId = user.id;
 
-    const [cyclesResult, surveysResult] = await Promise.allSettled([
+    const [cyclesResult, surveysResult, teachingResult] = await Promise.allSettled([
       supabaseService.from('msf_cycles').select('id').eq('user_id', userId),
       supabaseService.from('psq_surveys').select('id').eq('user_id', userId),
+      supabaseService.from('teaching_feedback_forms').select('id').eq('user_id', userId),
     ]);
 
     const cycleIds =
@@ -34,6 +35,10 @@ export async function DELETE(req: NextRequest) {
     const surveyIds =
       surveysResult.status === 'fulfilled' && surveysResult.value.data
         ? surveysResult.value.data.map((row: { id: string }) => row.id)
+        : [];
+    const teachingFormIds =
+      teachingResult.status === 'fulfilled' && teachingResult.value.data
+        ? teachingResult.value.data.map((row: { id: string }) => row.id)
         : [];
 
     // 2. Explicitly delete associated data first
@@ -56,11 +61,15 @@ export async function DELETE(req: NextRequest) {
       surveyIds.length > 0
         ? supabaseService.from('psq_responses').delete().in('survey_id', surveyIds)
         : Promise.resolve(),
+      teachingFormIds.length > 0
+        ? supabaseService.from('teaching_feedback_responses').delete().in('form_id', teachingFormIds)
+        : Promise.resolve(),
     ]);
 
     await Promise.allSettled([
       supabaseService.from('msf_cycles').delete().eq('user_id', userId),
       supabaseService.from('psq_surveys').delete().eq('user_id', userId),
+      supabaseService.from('teaching_feedback_forms').delete().eq('user_id', userId),
     ]);
 
     // 3. Use the Service Role client to delete the user from auth.users.

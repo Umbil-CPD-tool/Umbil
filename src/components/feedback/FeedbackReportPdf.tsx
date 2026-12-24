@@ -25,6 +25,7 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: "center" },
   statValue: { fontFamily: "Helvetica-Bold", fontSize: 14, color: "#0f766e" },
   statLabel: { fontSize: 8, color: "#115e59", textTransform: "uppercase", marginTop: 2 },
+  benchmark: { fontSize: 9, color: "#115e59", marginBottom: 14 },
   row: { flexDirection: "row", gap: 16, marginBottom: 16 },
   column: { flex: 1 },
   columnWide: { flex: 2 },
@@ -122,15 +123,19 @@ export const FeedbackReportPdf = ({ report }: { report: FeedbackReport }) => {
         ))}
       </View>
 
+      {report.benchmarkNote ? (
+        <Text style={styles.benchmark}>{report.benchmarkNote}</Text>
+      ) : null}
+
       <View style={styles.row}>
         <View style={styles.columnWide}>
-          <Text style={styles.sectionTitle}>{report.scoreTitle}</Text>
+          <Text style={styles.sectionTitle} minPresenceAhead={48}>{report.scoreTitle}</Text>
           <View style={styles.tableHeader}>
             <Text style={styles.headerCell}>Question Area</Text>
             <Text style={styles.headerCellRight}>Average Score</Text>
           </View>
           {report.scoreRows.map((row) => (
-            <View key={row.name} style={styles.tableRow}>
+            <View key={row.name} style={styles.tableRow} wrap={false}>
               <Text style={styles.cell}>{row.name}</Text>
               <Text style={styles.cellRight}>{row.score}</Text>
             </View>
@@ -209,7 +214,7 @@ export const FeedbackReportPdf = ({ report }: { report: FeedbackReport }) => {
 
       {reflection.length > 0 ? (
         <View style={styles.reflection}>
-          <Text style={styles.reflectionTitle} minPresenceAhead={80}>Reflection</Text>
+          <Text style={styles.reflectionTitle} minPresenceAhead={72}>Reflection</Text>
           {reflection.map((block, index) =>
             block.kind === "list" ? (
               <View key={`reflection-list-${index}`} wrap={false}>
@@ -221,7 +226,7 @@ export const FeedbackReportPdf = ({ report }: { report: FeedbackReport }) => {
                 ))}
               </View>
             ) : (
-              <Text key={`reflection-p-${index}`} wrap={false} style={{ textAlign: block.align, marginBottom: 6 }}>
+              <Text key={`reflection-p-${index}`} style={{ textAlign: block.align, marginBottom: 6 }}>
                 {block.text}
               </Text>
             )

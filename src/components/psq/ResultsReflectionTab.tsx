@@ -15,7 +15,7 @@ import {
 import { AnalyticsResult } from '@/lib/psq-analytics';
 import { PSQ_FOOTER_TEXT } from '@/lib/psq-questions';
 import { parseAppraisalPack } from '@/lib/appraisalAi';
-import { buildFeedbackReport, cycleReportFileName, feedbackReportToHtml, resolveGmcRows } from '@/lib/feedbackReport';
+import { buildFeedbackReport, cycleReportFileName, feedbackReportToHtml, gmcBenchmarkNote, resolveGmcRows } from '@/lib/feedbackReport';
 import { ReflectionPanel, type ReflectionPanelHandle } from '@/components/feedback/ReflectionPanel';
 import { reflectionHasContent, reflectionToPlainText, sanitizeReflectionHtml } from '@/lib/reflectionHtml';
 import { readStoredAppraisalPack, shouldReuseAppraisalPack, stampAppraisalPack } from '@/lib/appraisalPackCache';
@@ -231,10 +231,22 @@ export default function ResultsReflectionTab({ survey, analytics, responses, req
         score: typeof row.score === 'number' ? row.score.toFixed(2) : String(row.score ?? ''),
       })),
       contextTitle: 'Consultation Types',
-      contextRows: (analytics.appointmentTypes ?? []).map((row: { name: string; value: number }) => ({
-        name: row.name,
-        value: String(row.value),
-      })),
+      contextRows: [
+        ...(analytics.appointmentTypes ?? []).map((row: { name: string; value: number }) => ({
+          name: row.name,
+          value: String(row.value),
+        })),
+        {
+          name: 'Total',
+          value: String(
+            (analytics.appointmentTypes ?? []).reduce(
+              (sum: number, row: { value: number }) => sum + row.value,
+              0
+            )
+          ),
+        },
+      ],
+      benchmarkNote: gmcBenchmarkNote(analytics.stats.averageScore),
       pack: parseAppraisalPack(packText),
       breakdown: analytics.breakdown,
       useScoreGmcFallback: true,
@@ -467,6 +479,7 @@ export default function ResultsReflectionTab({ survey, analytics, responses, req
             <StatCard label="Overall Score" value={analytics.stats.averageScore} sub="/ 5.0" icon={<TrendingUp size={20} />} />
             <StatCard label="Key Strength" value={formatDomainName(analytics.stats.topArea)} sub="Highest Domain" icon={<Award size={20} />} isText />
         </div>
+        <p className="text-sm text-[var(--umbil-text)]">{gmcBenchmarkNote(analytics.stats.averageScore)}</p>
         
         {/* Charts Row */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -515,7 +528,9 @@ export default function ResultsReflectionTab({ survey, analytics, responses, req
                         <PieChartIcon size={18} className="text-[var(--umbil-brand-teal)]" /> 
                         Consultation Type
                     </h3>
-                    <p className="text-xs text-[var(--umbil-muted)] mt-1">Breakdown of patient interaction methods.</p>
+                    <p className="text-xs text-[var(--umbil-muted)] mt-1">
+                        Counts add up to all {analytics.stats.totalResponses} responses. A blank answer is shown as Not recorded.
+                    </p>
                 </div>
                 
                 <div className="h-72 w-full text-xs flex justify-center items-center flex-grow">
@@ -523,7 +538,10 @@ export default function ResultsReflectionTab({ survey, analytics, responses, req
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
                                 <Pie
-                                    data={analytics.appointmentTypes}
+                                    data={analytics.appointmentTypes.map((row: { name: string; value: number }) => ({
+                                      name: `${row.name} (${row.value})`,
+                                      value: row.value,
+                                    }))}
                                     cx="50%"
                                     cy="50%"
                                     innerRadius={60}
@@ -536,7 +554,7 @@ export default function ResultsReflectionTab({ survey, analytics, responses, req
                                     ))}
                                 </Pie>
                                 <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
-                                <Legend verticalAlign="bottom" height={36} iconType="circle" />
+                                <Legend verticalAlign="bottom" height={56} iconType="circle" />
                             </PieChart>
                         </ResponsiveContainer>
                     ) : (

@@ -35,6 +35,20 @@ export type CollectionGate =
   | { ok: true; collection: OpenCollection }
   | { ok: false; status: number; error: string; closed: boolean };
 
+export type OpenTeachingForm = {
+  id: string;
+  title: string | null;
+  activity_date: string | null;
+  activity_type: string | null;
+  status: string | null;
+  optional_questions: string[];
+  custom_questions: string[];
+};
+
+export type TeachingFormGate =
+  | { ok: true; form: OpenTeachingForm }
+  | { ok: false; status: number; error: string; closed: boolean };
+
 /**
  * Confirms a submission belongs to a real collection that is still gathering
  * responses. The existence check matters most: without it any caller can write
@@ -88,6 +102,43 @@ export async function resolveOpenCollection(
       title: row.title ?? null,
       custom_questions: row.custom_questions ?? null,
       status: row.status ?? null,
+    },
+  };
+}
+
+/**
+ * Teaching Feedback stays open until the educator closes it. Small tutorials
+ * often collect only a handful of responses, so there is no numeric target.
+ */
+export async function resolveOpenTeachingForm(id: unknown): Promise<TeachingFormGate> {
+  if (typeof id !== "string" || !UUID_PATTERN.test(id)) {
+    return { ok: false, status: 400, error: "Invalid link", closed: false };
+  }
+
+  const { data: row, error } = await supabaseService
+    .from("teaching_feedback_forms")
+    .select("id, title, activity_date, activity_type, status, optional_questions, custom_questions")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error || !row) {
+    return { ok: false, status: 404, error: "Not Found", closed: false };
+  }
+
+  if (row.status === "closed") {
+    return { ok: false, status: 403, error: "Form Closed", closed: true };
+  }
+
+  return {
+    ok: true,
+    form: {
+      id: row.id,
+      title: row.title ?? null,
+      activity_date: row.activity_date ?? null,
+      activity_type: row.activity_type ?? null,
+      status: row.status ?? null,
+      optional_questions: Array.isArray(row.optional_questions) ? row.optional_questions : [],
+      custom_questions: Array.isArray(row.custom_questions) ? row.custom_questions : [],
     },
   };
 }

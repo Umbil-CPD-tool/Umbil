@@ -115,7 +115,10 @@ export async function updateCPD(id: string, updates: Partial<CPDEntry>) {
   return { error };
 }
 
-export async function addCPD(entry: Omit<CPDEntry, "id" | "user_id">) {
+export async function addCPD(
+  entry: Omit<CPDEntry, "id" | "user_id">,
+  options?: { exemptFromFreeLimit?: boolean }
+) {
   const {
     data: { session },
   } = await supabase.auth.getSession();
@@ -140,8 +143,10 @@ export async function addCPD(entry: Omit<CPDEntry, "id" | "user_id">) {
     }).catch(() => null);
   }
 
-  const isAllowed = await checkAndTrackUsage(user.id, CPD_USAGE_FEATURE, FREE_CPD_LIMIT, "monthly");
-  if (typeof window !== "undefined") {
+  const isAllowed = options?.exemptFromFreeLimit
+    ? true
+    : await checkAndTrackUsage(user.id, CPD_USAGE_FEATURE, FREE_CPD_LIMIT, "monthly");
+  if (typeof window !== "undefined" && !options?.exemptFromFreeLimit) {
     window.dispatchEvent(new Event("umbil-usage-changed"));
   }
   if (!isAllowed) {

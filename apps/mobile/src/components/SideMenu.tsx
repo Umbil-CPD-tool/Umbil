@@ -78,6 +78,10 @@ export const SideMenu = ({ navigation }: DrawerContentComponentProps) => {
     void Linking.openURL(`${origin}/blog`);
   };
 
+  const openResearch = () => {
+    void Linking.openURL(`${origin}/research`);
+  };
+
   const visibleHistory = historyExpanded ? history : history.slice(0, 5);
   const hiddenCount = Math.max(0, history.length - 5);
 
@@ -219,6 +223,7 @@ export const SideMenu = ({ navigation }: DrawerContentComponentProps) => {
           <View style={styles.footerLinksRow}>
             {[
               { label: "Blog", onPress: openBlog, isNew: showBlogNew },
+              { label: "Research", onPress: openResearch },
               { label: "About", onPress: () => void Linking.openURL(`${origin}/about`) },
               {
                 label: "Quick Tour",

@@ -208,7 +208,7 @@ export function TrustFooter() {
              <div>
                <h4 className="text-slate-200 font-bold mb-1">Privacy First</h4>
                <p className="text-sm text-slate-500 leading-relaxed">
-                 We do not store patient identifiers. Your queries are anonymized.
+                 Do not enter patient names or NHS numbers. Umbil is not a patient record.
                </p>
              </div>
            </div>
@@ -248,7 +248,18 @@ export function TrustFooter() {
              <Link href="/clinical-documentation-assistant" className="hover:text-emerald-400 transition-colors">Documentation Assistant</Link>
              <Link href="/msf-appraisals" className="hover:text-emerald-400 transition-colors">Multi-source Feedback (MSF)</Link>
              <Link href="/psq-appraisals" className="hover:text-emerald-400 transition-colors">Patient Satisfaction (PSQ)</Link>
+             <Link href="/teaching-feedback" className="hover:text-emerald-400 transition-colors">Teaching Feedback</Link>
           </div>
+        </div>
+
+        <div className="mb-16 border-b border-slate-900 pb-16">
+          <h4 className="text-slate-200 font-bold mb-3 text-center md:text-left">Research & Publications</h4>
+          <p className="text-sm text-slate-500 leading-relaxed mb-4 max-w-3xl text-center md:text-left">
+            Academic publications and conference presentations from our clinician-led evaluation of AI in clinical practice, medical education, and professional development.
+          </p>
+          <Link href="/research" className="text-sm font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
+            View our research <span aria-hidden="true">→</span>
+          </Link>
         </div>
 
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 text-sm">
@@ -261,11 +272,17 @@ export function TrustFooter() {
              <span className="opacity-30 hidden sm:inline mx-2">|</span>
              
              <div className="flex gap-4 mt-2 sm:mt-0">
+               <Link href="/research" className="hover:text-emerald-500 transition-colors underline decoration-slate-700 underline-offset-4">
+                  Research
+               </Link>
                <Link href="/blog" className="hover:text-emerald-500 transition-colors underline decoration-slate-700 underline-offset-4">
                   Blog
                </Link>
                <Link href="/blog/newsletter" className="hover:text-emerald-500 transition-colors underline decoration-slate-700 underline-offset-4">
                   Newsletter
+               </Link>
+               <Link href="/trust" className="hover:text-emerald-500 transition-colors underline decoration-slate-700 underline-offset-4">
+                  Trust
                </Link>
                <Link href="/privacy" className="hover:text-emerald-500 transition-colors underline decoration-slate-700 underline-offset-4">
                   Privacy Policy

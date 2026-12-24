@@ -5,6 +5,7 @@ import {
   escapeHtml,
   getAppBaseUrl,
   isSingleEmailAddress,
+  publicShareOrigin,
   safeInternalPath,
   toAbsoluteHttpOrigin,
 } from "./security";
@@ -97,6 +98,18 @@ describe("getAppBaseUrl", () => {
         assert.equal(getAppBaseUrl(), CANONICAL_SITE_ORIGIN);
       }
     );
+  });
+});
+
+describe("publicShareOrigin", () => {
+  it("keeps a local preview on this computer unless a phone-reachable address is known", () => {
+    assert.equal(publicShareOrigin("http://localhost:3000"), "http://localhost:3000");
+    assert.equal(publicShareOrigin("http://localhost:3000", "192.168.1.20"), "http://192.168.1.20:3000");
+  });
+
+  it("keeps the live site origin", () => {
+    assert.equal(publicShareOrigin("https://umbil.co.uk"), "https://umbil.co.uk");
+    assert.equal(publicShareOrigin("https://umbil.co.uk/psq"), "https://umbil.co.uk");
   });
 });
 

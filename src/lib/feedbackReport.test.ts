@@ -5,6 +5,7 @@ import {
   buildFeedbackReport,
   cycleReportFileName,
   feedbackReportToHtml,
+  gmcBenchmarkNote,
   gmcLevelFromScore,
   gmcMappingFromBreakdown,
   stripAppraisalSection,
@@ -82,6 +83,19 @@ describe("feedback report export", () => {
     assert.equal(cycleReportFileName("PSQ", "PSQ Cycle 2026"), "PSQ Cycle 2026");
     assert.equal(cycleReportFileName("MSF", "June MSF"), "MSF June MSF");
     assert.equal(cycleReportFileName("MSF", "A/B: test"), "MSF AB test");
+    assert.equal(cycleReportFileName("TF", "Cardiology tutorial"), "TF Cardiology tutorial");
+  });
+
+  it("states the GMC target beside the overall score", () => {
+    assert.equal(
+      gmcBenchmarkNote(4.77),
+      "Overall score 4.77 out of 5. GMC appraisal target: 4.0. This score is above the target."
+    );
+    const html = feedbackReportToHtml(
+      buildFeedbackReport(baseInput({ averageScore: "4.77", benchmarkNote: gmcBenchmarkNote(4.77) }))
+    );
+    assert.match(html, /GMC appraisal target: 4\.0/);
+    assert.match(html, /above the target/);
   });
 
   it("maps domain scores onto GMC signals", () => {
