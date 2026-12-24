@@ -30,7 +30,7 @@ const CORE_LINKS = [
   { href: "/(app)/(drawer)/cpd", label: "Learning Log" },
   { href: "/(app)/(drawer)/account", label: "Profile" },
   { href: "/(app)/(drawer)/portfolio?tab=pdp", label: "PDP" },
-  { href: "/(app)/(drawer)/portfolio?tab=psq", label: "Appraisals" },
+  { href: "/(app)/(drawer)/portfolio?tab=tf", label: "Appraisals" },
 ] as const;
 
 const SOCIAL = [

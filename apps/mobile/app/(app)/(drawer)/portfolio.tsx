@@ -398,6 +398,28 @@ const PortfolioScreen = () => {
         <View style={styles.tabsRow}>
           <View style={styles.segment}>
             <Pressable
+              onPress={() => setTab("tf")}
+              style={[
+                styles.segmentBtn,
+                tab === "tf" && styles.segmentBtnActive,
+              ]}
+            >
+              <Ionicons
+                name="school-outline"
+                size={18}
+                color={tab === "tf" ? colors.primary : colors.textMuted}
+              />
+              <Text
+                style={[
+                  styles.segmentText,
+                  tab === "tf" && styles.segmentTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                Teaching
+              </Text>
+            </Pressable>
+            <Pressable
               onPress={() => setTab("psq")}
               style={[
                 styles.segmentBtn,
@@ -439,28 +461,6 @@ const PortfolioScreen = () => {
                 numberOfLines={1}
               >
                 My MSF
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setTab("tf")}
-              style={[
-                styles.segmentBtn,
-                tab === "tf" && styles.segmentBtnActive,
-              ]}
-            >
-              <Ionicons
-                name="school-outline"
-                size={18}
-                color={tab === "tf" ? colors.primary : colors.textMuted}
-              />
-              <Text
-                style={[
-                  styles.segmentText,
-                  tab === "tf" && styles.segmentTextActive,
-                ]}
-                numberOfLines={1}
-              >
-                Teaching
               </Text>
             </Pressable>
           </View>
