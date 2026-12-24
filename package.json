@@ -19,7 +19,7 @@
     "mobile:web": "npm run web --prefix apps/mobile"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^2.0.62",
+    "@ai-sdk/openai": "^4.0.143",
     "@ai-sdk/togetherai": "^1.0.27",
     "@headlessui/react": "^2.2.9",
     "@mdxeditor/editor": "^4.0.4",
