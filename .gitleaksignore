@@ -1,0 +1,4 @@
+# Reviewed false positives: clinical prose in a historical SQL dump matched generic-api-key.
+9a1d68fb3f46f28111f36c7bd9d66510801baba6:umbil_full_backup.sql:generic-api-key:4032
+9a1d68fb3f46f28111f36c7bd9d66510801baba6:umbil_full_backup.sql:generic-api-key:45900
+9a1d68fb3f46f28111f36c7bd9d66510801baba6:umbil_full_backup.sql:generic-api-key:61625

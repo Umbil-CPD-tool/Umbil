@@ -30,14 +30,13 @@
     "@tavily/core": "^0.5.13",
     "@vercel/analytics": "^1.5.0",
     "ai": "^5.0.89",
-    "cheerio": "^1.0.0",
     "date-fns": "^3.3.1",
     "framer-motion": "^12.26.1",
     "jszip": "^3.10.1",
-    "langchain": "^0.0.7",
     "lucide-react": "^0.562.0",
-    "next": "^15.5.12",
+    "next": "^15.5.31",
     "openai": "^6.8.0",
+    "parse5": "^8.1.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-markdown": "^10.1.0",
@@ -57,10 +56,18 @@
     "@types/react-dom": "^19",
     "@types/turndown": "^5.0.5",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^15.5.15",
+    "eslint-config-next": "^15.5.31",
     "supabase": "^2.109.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "overrides": {
+    "@fastify/busboy": "3.2.7",
+    "domutils": "4.1.2",
+    "htmlparser2": "12.0.0",
+    "postcss": "8.5.35",
+    "tar": "8.2.0",
+    "undici": "6.29.2"
   }
 }

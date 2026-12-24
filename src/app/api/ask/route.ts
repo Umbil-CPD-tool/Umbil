@@ -32,6 +32,7 @@ import {
   correctionToCount,
   formatUserMemoryPrompt,
   isLearningTask,
+  redactClinicalIdentifiers,
   revisionBrief,
   scopeStyleSignal,
 } from "@umbil/shared";
@@ -179,13 +180,6 @@ const searchOfficialGuidance = tvly
     }
   : null;
 
-function sanitizeQuery(q: string): string {
-  return q.replace(/\b(john|jane|smith|mr\.|ms\.|mrs\.)\s+\w+/gi, "patient")
-          .replace(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g, "a specific date")
-          .replace(/\b\d{6,10}\b/g, "an identifier")
-          .replace(/\b(\d{1,3})\s+year\s+old\s+(male|female|woman|man|patient)\b/gi, "$1-year-old patient");
-}
-
 const getStyleModifier = (style?: AnswerStyle | null): string => {
   return STYLE_MODIFIERS[style || 'standard'] || STYLE_MODIFIERS.standard;
 };
@@ -304,10 +298,15 @@ export async function POST(req: NextRequest) {
 
     if (!messages?.length) return NextResponse.json({ error: "Missing messages" }, { status: 400, headers: CORS_HEADERS });
 
-    const latestUserMessage = messages[messages.length - 1];
+    const safeMessages = messages.map((message) =>
+      message.role === "user"
+        ? { ...message, content: redactClinicalIdentifiers(message.content) }
+        : message
+    );
+    const latestUserMessage = safeMessages[safeMessages.length - 1];
     const userContent = latestUserMessage.content;
     const styleCorrection = correctionToCount(userContent);
-    const previousDraft = [...messages]
+    const previousDraft = [...safeMessages]
       .slice(0, -1)
       .reverse()
       .find((message) => message.role === "assistant" && message.content.trim().length >= 80) ?? null;
@@ -344,7 +343,7 @@ export async function POST(req: NextRequest) {
     ]);
     const toolMode = isToolIntent(intent);
     const captureMode = intent === "capture_learning";
-    const recentMessages: ClientMessage[] = messages.slice(-MAX_HISTORY_MESSAGES);
+    const recentMessages: ClientMessage[] = safeMessages.slice(-MAX_HISTORY_MESSAGES);
 
     // Signed-in questions are not capped. Tools and learning logs still are.
     // Persistence has to outlive the response stream. Vercel can freeze the invocation the
@@ -447,7 +446,7 @@ ${customInstructions}
               shouldAttachOfficialGuidance(userContent)
             ) {
               guidanceHitsPromise = fetchOfficialGuidanceHits(
-                sanitizeQuery(userContent),
+                userContent,
                 searchOfficialGuidance
               );
             }
@@ -492,7 +491,7 @@ ${answerStyle === "deepDive" ? `\n${styleModifier}\n` : ""}
           const askChat = intent === "referral" ? resolveReferralModel() : resolveAskChatModel(toolMode);
           const modelMessages = recentMessages.map((m: ClientMessage) => ({
             role: m.role,
-            content: m.role === "user" ? sanitizeQuery(m.content) : m.content,
+            content: m.content,
           }));
           if (revisingDraft && countedSignal && modelMessages.at(-1)?.role === "user") {
             modelMessages[modelMessages.length - 1] = {

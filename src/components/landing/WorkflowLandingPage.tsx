@@ -17,6 +17,13 @@ interface WorkflowPageProps {
   toolId?: string; // Optional: specific query param for the dashboard (e.g., 'referral')
   imageSrc?: string;
   imageAlt?: string;
+  example?: {
+    heading: string;
+    inputLabel: string;
+    input: string;
+    outputLabel: string;
+    output: string;
+  };
 }
 
 export default function WorkflowLandingPage({
@@ -28,6 +35,7 @@ export default function WorkflowLandingPage({
   toolId = "new", // Default to just a new chat if no specific tool ID is passed
   imageSrc,
   imageAlt,
+  example,
 }: WorkflowPageProps) {
   
   // 1. Check if the user is already logged in
@@ -113,6 +121,24 @@ export default function WorkflowLandingPage({
           </div>
         </div>
       </section>
+
+      {example && (
+        <section className="px-6 py-16 bg-slate-50 dark:bg-[#0B1120]">
+          <div className="max-w-6xl mx-auto">
+            <h2 className="text-3xl font-bold mb-8 text-slate-900 dark:text-white">{example.heading}</h2>
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
+                <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-[var(--umbil-brand-teal)]">{example.inputLabel}</h3>
+                <p className="whitespace-pre-line text-slate-700 dark:text-slate-300 leading-relaxed">{example.input}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
+                <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-[var(--umbil-brand-teal)]">{example.outputLabel}</h3>
+                <p className="whitespace-pre-line text-slate-700 dark:text-slate-300 leading-relaxed">{example.output}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* FAQ SECTION */}
       {/* Removed mb-20 margin here to eliminate the empty white section */}

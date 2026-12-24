@@ -33,6 +33,26 @@ describe("conversation notes", () => {
     assert.equal(redactClinicalIdentifiers("CRP 45"), "CRP 45");
   });
 
+  it("strips names, dates of birth, and postcodes without touching doses or ages", () => {
+    const cleaned = redactClinicalIdentifiers(
+      "Mr John Smith, DOB 12/03/1958, lives at 14 High Street, Glasgow G12 8QQ. NHS 943 476 5919. Age 68. Amoxicillin 500mg. CRP 45."
+    );
+    assert.doesNotMatch(cleaned, /John Smith/);
+    assert.doesNotMatch(cleaned, /12\/03\/1958/);
+    assert.doesNotMatch(cleaned, /G12 8QQ/);
+    assert.doesNotMatch(cleaned, /943 476 5919/);
+    assert.doesNotMatch(cleaned, /High Street/);
+    assert.match(cleaned, /Age 68/);
+    assert.match(cleaned, /Amoxicillin 500mg/);
+    assert.match(cleaned, /CRP 45/);
+    assert.equal(redactClinicalIdentifiers("Prepare the hospital discharge summary."), "Prepare the hospital discharge summary.");
+  });
+
+  it("leaves an ordinary clinical question unchanged", () => {
+    const question = "When should a 68 year old with heart failure start an SGLT2 inhibitor?";
+    assert.equal(redactClinicalIdentifiers(question), question);
+  });
+
   it("keeps the original title and the latest point as the chat grows", () => {
     const first = mergeConversationNote(null, "Draft the editorial on continuity", "Open with the clinic story.");
     const second = mergeConversationNote(first, "Make the ending sharper", "End on the patient's question.");

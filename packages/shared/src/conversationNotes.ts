@@ -66,13 +66,22 @@ const PRIOR_PATTERNS: RegExp[] = [
   /\bearlier conversation\b/i,
 ];
 
+const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+
+/** Fast pattern strip. Keeps doses, ages, and lab values. Does not catch every name. */
 export const redactClinicalIdentifiers = (value: string): string =>
   value
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
     .replace(/\b(?:\+44\s?|0)\d{2,4}[\s-]?\d{3,4}[\s-]?\d{3,4}\b/g, "[phone]")
     .replace(/\b\d{3}[-\s]?\d{3}[-\s]?\d{4}\b/g, "[number]")
     .replace(/\b\d{10}\b/g, "[number]")
-    .replace(/\b(?:nhs|hospital|dob)\s*(?:no|number|#)?\s*[:#]?\s*[A-Z0-9-]{6,}/gi, "[identifier]");
+    .replace(/\b(?:nhs|hospital|chi)\s*(?:no|number|#)?\s*[:#]?\s*\d[\d\s-]{5,}\d\b/gi, "[identifier]")
+    .replace(/\b(?:dob|d\.o\.b\.|date of birth|born(?:\s+on)?)\s*[:\-]?\s*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/gi, "[date of birth]")
+    .replace(new RegExp(`\\b(?:dob|d\\.o\\.b\\.|date of birth|born(?:\\s+on)?)\\s*[:\\-]?\\s*\\d{1,2}\\s+${MONTH}\\s+\\d{2,4}\\b`, "gi"), "[date of birth]")
+    .replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/gi, "[postcode]")
+    .replace(/\b(?:Mr|Mrs|Ms|Miss|Mx)\.?\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\b/g, "[name]")
+    .replace(/\bpatient\s+[A-Z][a-z]+\s+[A-Z][a-z]+\b/g, "patient [name]")
+    .replace(/\b(?:address|lives at|resident at)\s*[:\-]?\s*[^\n.]{6,80}/gi, "[address]");
 
 export const clipNoteText = (value: string, max: number): string => {
   const clean = value.replace(/\s+/g, " ").trim();

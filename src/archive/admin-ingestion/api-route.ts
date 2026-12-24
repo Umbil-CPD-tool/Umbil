@@ -4,10 +4,21 @@ import { supabaseService } from "@/lib/supabaseService";
 import { generateEmbedding } from "@/lib/rag";
 import { OpenAI } from "openai";
 import { INGESTION_PROMPT } from "@/lib/prompts";
-import { RecursiveCharacterTextSplitter } from "langchain/text_splitter";
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateObject } from 'ai';
 import { z } from 'zod';
+
+const splitIntoChunks = (text: string, chunkSize = 1000, chunkOverlap = 200) => {
+  const chunks: { pageContent: string }[] = [];
+  let start = 0;
+  while (start < text.length) {
+    const end = Math.min(text.length, start + chunkSize);
+    chunks.push({ pageContent: text.slice(start, end) });
+    if (end === text.length) break;
+    start = Math.max(0, end - chunkOverlap);
+  }
+  return chunks;
+};
 
 // Standard OpenAI client for Text Generation (GPT-4o)
 const openai = new OpenAI();
@@ -249,13 +260,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 4. SAFE SPLITTING (GOLD STANDARD)
-    const splitter = new RecursiveCharacterTextSplitter({
-        chunkSize: 1000, 
-        chunkOverlap: 200, 
-        separators: ["\n\n", "\n", " ", ""] 
-    });
-    
-    const splitDocs = await splitter.createDocuments([processedContent]);
+    const splitDocs = splitIntoChunks(processedContent);
     
     let chunksProcessed = 0;
     const docType = skipRewrite ? "manual_ingest" : "umbil_rewrite_original";

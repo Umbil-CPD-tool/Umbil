@@ -460,3 +460,12 @@ export function postMentionsUmbilResearch(post: {
 export function relatedBlogSlugsForEntry(entry: ResearchEntry) {
   return entry.relatedBlogSlugs ?? [];
 }
+
+export function isJbimaPublicationUrl(href: string) {
+  try {
+    const hostname = new URL(href).hostname.toLowerCase();
+    return hostname === "jbima.com" || hostname.endsWith(".jbima.com");
+  } catch {
+    return false;
+  }
+}

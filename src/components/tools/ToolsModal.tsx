@@ -12,6 +12,7 @@ import { TOOLS_CONFIG } from "@/lib/tools/config";
 import type { ChatToolId, ReferralMode } from "@/lib/tools/types";
 import styles from "./ToolsModal.module.css";
 import { AllowanceHint, notifyUsageChanged } from "@/components/AllowanceHint";
+import { redactClinicalIdentifiers } from "@umbil/shared";
 
 export type { ChatToolId as ToolId, ReferralMode } from "@/lib/tools/types";
 export { TOOLS_CONFIG } from "@/lib/tools/config";
@@ -144,6 +145,8 @@ export default function ToolsModal({ isOpen, onClose, initialTool = 'referral' }
 
   const handleGenerate = async () => {
     if (!input.trim()) return;
+    const safeInput = redactClinicalIdentifiers(input);
+    setInput(safeInput);
     setLoading(true);
     setOutput("");
     setGeneratedOutput("");
@@ -151,7 +154,7 @@ export default function ToolsModal({ isOpen, onClose, initialTool = 'referral' }
     setIsEditing(false);
     setShowHistory(false);
     setTriageMeta(
-      activeTool.id === "digital_triage" ? analyzeTriageInput(input) : null
+      activeTool.id === "digital_triage" ? analyzeTriageInput(safeInput) : null
     );
 
     let fullText = "";
@@ -167,7 +170,7 @@ export default function ToolsModal({ isOpen, onClose, initialTool = 'referral' }
         },
         body: JSON.stringify({ 
           toolType: activeTool.id, 
-          input,
+          input: safeInput,
           signerName: signerProfile?.name,
           signerRole: signerProfile?.role,
           referralMode
@@ -204,7 +207,7 @@ export default function ToolsModal({ isOpen, onClose, initialTool = 'referral' }
         { 
           tool_id: activeTool.id,
           tool_name: activeTool.label,
-          input: input,
+          input: safeInput,
           output: fullText 
         }
       ]);
