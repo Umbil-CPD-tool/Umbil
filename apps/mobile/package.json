@@ -23,7 +23,7 @@
     "expo": "~54.0.37",
     "expo-asset": "~12.0.14",
     "expo-audio": "~1.1.1",
-    "expo-clipboard": "~8.0.8",
+    "expo-clipboard": "~58.0.4",
     "expo-constants": "~18.0.13",
     "expo-crypto": "~15.0.9",
     "expo-dev-client": "~6.0.21",
