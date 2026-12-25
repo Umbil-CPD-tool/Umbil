@@ -14,7 +14,7 @@ type HubTab = 'psq' | 'msf' | 'tf';
 function AppraisalsHubContent() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const initialTab: HubTab = tabParam === 'msf' || tabParam === 'tf' || tabParam === 'psq' ? tabParam : 'psq';
+  const initialTab: HubTab = tabParam === 'msf' || tabParam === 'tf' || tabParam === 'psq' ? tabParam : 'tf';
 
   const [activeTab, setActiveTab] = useState<HubTab>(initialTab);
   const { loading: userLoading } = useUserEmail();
@@ -58,6 +58,13 @@ function AppraisalsHubContent() {
 
       <div className="flex bg-[var(--umbil-surface)] border border-[var(--umbil-divider)] rounded-xl p-1 mb-8 w-full max-w-2xl">
         <button
+          onClick={() => setActiveTab('tf')}
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold transition-all duration-200 ${activeTab === 'tf' ? 'bg-[var(--umbil-hover-bg)] text-[var(--umbil-brand-teal)] shadow-sm' : 'text-[var(--umbil-muted)] hover:text-[var(--umbil-text)] hover:bg-gray-50/50'}`}
+        >
+          <GraduationCap size={18} />
+          Teaching
+        </button>
+        <button
           onClick={() => setActiveTab('psq')}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold transition-all duration-200 ${activeTab === 'psq' ? 'bg-[var(--umbil-hover-bg)] text-[var(--umbil-brand-teal)] shadow-sm' : 'text-[var(--umbil-muted)] hover:text-[var(--umbil-text)] hover:bg-gray-50/50'}`}
         >
@@ -70,13 +77,6 @@ function AppraisalsHubContent() {
         >
           <MessageSquare size={18} />
           My MSF
-        </button>
-        <button
-          onClick={() => setActiveTab('tf')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold transition-all duration-200 ${activeTab === 'tf' ? 'bg-[var(--umbil-hover-bg)] text-[var(--umbil-brand-teal)] shadow-sm' : 'text-[var(--umbil-muted)] hover:text-[var(--umbil-text)] hover:bg-gray-50/50'}`}
-        >
-          <GraduationCap size={18} />
-          Teaching
         </button>
       </div>
 

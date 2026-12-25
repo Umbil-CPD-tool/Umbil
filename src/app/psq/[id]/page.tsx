@@ -33,7 +33,7 @@ function PSQCycleContent() {
 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-        router.push('/psq');
+        router.push('/psq?tab=psq');
         return;
     }
     
@@ -46,7 +46,7 @@ function PSQCycleContent() {
 
     if (error || !data) {
         console.error('Error fetching survey', error);
-        router.push('/psq');
+        router.push('/psq?tab=psq');
         return;
     }
 
