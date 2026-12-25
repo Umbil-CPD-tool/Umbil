@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "^2.0.62",
-    "@ai-sdk/togetherai": "^1.0.27",
+    "@ai-sdk/togetherai": "^3.0.114",
     "@headlessui/react": "^2.2.9",
     "@mdxeditor/editor": "^4.0.4",
     "@react-email/render": "^2.0.8",
