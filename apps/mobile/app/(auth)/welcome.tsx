@@ -158,12 +158,20 @@ export default function WelcomeScreen() {
           medical judgment. Always verify outputs against official guidelines.
         </Text>
         <View style={styles.legalRow}>
+          <Text style={styles.link} onPress={() => openWeb("/trust")}>
+            Trust Centre
+          </Text>
+          <Text style={styles.legalDivider}> · </Text>
           <Text style={styles.link} onPress={() => openWeb("/privacy")}>
             Privacy Policy
           </Text>
           <Text style={styles.legalDivider}> · </Text>
           <Text style={styles.link} onPress={() => openWeb("/terms")}>
             Terms of Use
+          </Text>
+          <Text style={styles.legalDivider}> · </Text>
+          <Text style={styles.link} onPress={() => openWeb("/settings/contact")}>
+            Contact
           </Text>
         </View>
       </View>
@@ -350,6 +358,8 @@ const styles = StyleSheet.create({
   },
   legalRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
   },
   link: {
     fontFamily: fonts.semiBold,

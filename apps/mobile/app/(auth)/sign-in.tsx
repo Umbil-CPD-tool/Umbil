@@ -457,6 +457,12 @@ export default function SignInScreen() {
             ) : null}
           </Text>
         ) : null}
+        <Text style={styles.footer}>
+          Need help?{" "}
+          <Text style={styles.link} onPress={() => openWeb("/settings/contact")}>
+            Contact us
+          </Text>
+        </Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
