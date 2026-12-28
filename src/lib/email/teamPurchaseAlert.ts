@@ -61,19 +61,6 @@ export const sendTeamPurchaseAlert = async (input: TeamPurchaseAlertInput): Prom
     "Seat setup is still manual. Open Stripe or /admin/engagement if you need the billing record.",
   ].join("\n");
 
-  const slackWebhook = process.env.ENGAGEMENT_REPORT_SLACK_WEBHOOK;
-  if (slackWebhook) {
-    const slackRes = await fetch(slackWebhook, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: `*${subject}*\n${text}` }),
-    });
-    if (!slackRes.ok) {
-      const body = await slackRes.text();
-      console.error("Team purchase Slack alert failed:", slackRes.status, body);
-    }
-  }
-
   if (!process.env.RESEND_API_KEY) {
     console.error("Team purchase email skipped: RESEND_API_KEY is not set");
     return;
