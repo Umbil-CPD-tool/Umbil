@@ -27,7 +27,8 @@ import {
 } from "@umbil/shared";
 import { v4 as uuidv4 } from 'uuid'; 
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
-import type { ChatToolId } from "@/lib/tools/types";
+import { type ChatToolId } from "@/lib/tools/types";
+import { dashboardToolAction } from "@/lib/landingDestination";
 
 // --- Extracted Component Imports ---
 import { TourWelcomeModal } from "@/components/home/HomeModals";
@@ -279,6 +280,18 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
       cancelled = true;
     };
   }, [searchParams]);
+
+  useEffect(() => {
+    const action = dashboardToolAction(searchParams.get("tool"));
+    if (action.type === "open-tool") {
+      setSelectedTool(action.tool);
+      setIsToolsOpen(true);
+      return;
+    }
+    if (action.type === "redirect") {
+      router.replace(action.href);
+    }
+  }, [searchParams, router]);
 
   useEffect(() => {
     if (isTourOpen || loading || !draftHydrated) return;
@@ -632,7 +645,11 @@ export default function HomeContent({ forceStartTour }: HomeContentProps) {
       if (!res.ok) { 
         const data: AskResponse = await res.json(); 
         if (res.status === 403 || data.error === "LIMIT_REACHED") {
-            setProModalFeature(data.feature || "this answer style"); setIsProModalOpen(true);
+            if (!email) {
+              setShowGuestLimitModal(true);
+            } else {
+              setProModalFeature(data.feature || "this answer style"); setIsProModalOpen(true);
+            }
             if (!styleOverride) {
               setQ(lastUserQuestion || "");
               setConversation((prev) => prev.slice(0, -1));

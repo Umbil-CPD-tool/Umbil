@@ -1,8 +1,31 @@
 // src/app/auth/delete-account/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import Stripe from "stripe";
 import { supabaseService } from "@/lib/supabaseService";
 import { supabase } from "@/lib/supabase";
 import { CORS_HEADERS, corsPreflight } from "@/lib/cors";
+import { qiaImpactSourceHash } from "@/lib/qia/consentHash";
+import { cancelCustomerSubscriptions } from "@/lib/stripe/cancelCustomerSubscriptions";
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_dummy_build_key", {
+  apiVersion: "2026-03-25.dahlia" as any,
+});
+
+const resolveStripeCustomerId = async (userId: string, email?: string | null): Promise<string | null> => {
+  const { data: profile } = await supabaseService
+    .from("profiles")
+    .select("stripe_customer_id")
+    .eq("id", userId)
+    .maybeSingle();
+
+  const storedId = profile?.stripe_customer_id?.trim() || null;
+  if (storedId) return storedId;
+
+  if (!email || !process.env.STRIPE_SECRET_KEY) return null;
+
+  const matches = await stripe.customers.list({ email, limit: 1 });
+  return matches.data[0]?.id ?? null;
+};
 
 export const OPTIONS = corsPreflight;
 
@@ -22,10 +45,21 @@ export async function DELETE(req: NextRequest) {
   try {
     const userId = user.id;
 
-    const [cyclesResult, surveysResult, teachingResult] = await Promise.allSettled([
+    // Cancel billing before wiping the profile, otherwise the Stripe customer id is lost
+    // and a deleted Pro account can keep charging.
+    const customerId = await resolveStripeCustomerId(userId, user.email);
+    if (customerId) {
+      if (!process.env.STRIPE_SECRET_KEY) {
+        throw new Error("Unable to cancel subscription");
+      }
+      await cancelCustomerSubscriptions(stripe, customerId);
+    }
+
+    const [cyclesResult, surveysResult, teachingResult, qiaResult] = await Promise.allSettled([
       supabaseService.from('msf_cycles').select('id').eq('user_id', userId),
       supabaseService.from('psq_surveys').select('id').eq('user_id', userId),
       supabaseService.from('teaching_feedback_forms').select('id').eq('user_id', userId),
+      supabaseService.from('qia_projects').select('id').eq('user_id', userId),
     ]);
 
     const cycleIds =
@@ -40,6 +74,11 @@ export async function DELETE(req: NextRequest) {
       teachingResult.status === 'fulfilled' && teachingResult.value.data
         ? teachingResult.value.data.map((row: { id: string }) => row.id)
         : [];
+    const qiaProjectIds =
+      qiaResult.status === 'fulfilled' && qiaResult.value.data
+        ? qiaResult.value.data.map((row: { id: string }) => row.id)
+        : [];
+    const qiaImpactHashes = qiaProjectIds.map((projectId) => qiaImpactSourceHash(userId, projectId));
 
     // 2. Explicitly delete associated data first
     await Promise.allSettled([
@@ -64,12 +103,17 @@ export async function DELETE(req: NextRequest) {
       teachingFormIds.length > 0
         ? supabaseService.from('teaching_feedback_responses').delete().in('form_id', teachingFormIds)
         : Promise.resolve(),
+      supabaseService.from('qia_entries').delete().eq('user_id', userId),
+      qiaImpactHashes.length > 0
+        ? supabaseService.from('qia_anonymised_impact').delete().in('source_hash', qiaImpactHashes)
+        : Promise.resolve(),
     ]);
 
     await Promise.allSettled([
       supabaseService.from('msf_cycles').delete().eq('user_id', userId),
       supabaseService.from('psq_surveys').delete().eq('user_id', userId),
       supabaseService.from('teaching_feedback_forms').delete().eq('user_id', userId),
+      supabaseService.from('qia_projects').delete().eq('user_id', userId),
     ]);
 
     // 3. Use the Service Role client to delete the user from auth.users.

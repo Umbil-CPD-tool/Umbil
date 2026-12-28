@@ -37,6 +37,7 @@ export default function TeachingFeedbackMarketingPage() {
           answer: "Yes. Results appear after the first response, so the form works for lectures, tutorials, bedside teaching and other educational activities. You can close the form when the session is finished.",
         },
       ]}
+      toolId="tf"
     />
   );
 }

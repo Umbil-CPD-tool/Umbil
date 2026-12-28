@@ -3,13 +3,14 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { readCookieConsent, writeCookieConsent, type CookieConsentChoice } from "@/lib/cookieConsent";
 
 export default function CookieBanner() {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
     // Check if the user has already made a choice
-    const consent = localStorage.getItem("umbil_cookie_consent");
+    const consent = readCookieConsent();
     if (!consent) {
       // Small delay to make the animation feel smoother on load
       const timer = setTimeout(() => setIsVisible(true), 1000);
@@ -17,12 +18,9 @@ export default function CookieBanner() {
     }
   }, []);
 
-  const handleChoice = (choice: 'all' | 'essential') => {
-    localStorage.setItem("umbil_cookie_consent", choice);
+  const handleChoice = (choice: CookieConsentChoice) => {
+    writeCookieConsent(choice);
     setIsVisible(false);
-    
-    // Note: If you add Google Analytics or PostHog later, 
-    // you would initialize them here if choice === 'all'
   };
 
   if (!isVisible) return null;

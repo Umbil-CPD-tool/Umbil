@@ -41,7 +41,7 @@ export default function CaptureLearningPage() {
           answer: "No. Umbil helps you capture the learning. You export it and upload it to FourteenFish, Agilio Clarity, SOAR, Turas, or whichever portfolio your nation or employer uses.",
         },
       ]}
-      toolId="new"
+      toolId="capture"
       imageSrc="/workflow/v5/learning.png"
       imageAlt="Example Umbil capture-learning screen, with a reflection box and GMC domain tags"
     />

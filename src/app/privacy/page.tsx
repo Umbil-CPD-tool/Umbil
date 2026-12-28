@@ -128,7 +128,7 @@ export default function PrivacyPage() {
                 Umbil uses cookies to keep you signed in, and a device cookie so guest limits and acquisition measurement stay attached to the same browser.
               </p>
               <p>
-                We also use Vercel Web Analytics for aggregate page views. We do not use advertising or marketing cookies.
+                We also use Vercel Web Analytics for aggregate page views if you choose Accept All on the cookie banner. Essential Only keeps analytics off. We do not use advertising or marketing cookies.
               </p>
             </section>
 
@@ -139,7 +139,7 @@ export default function PrivacyPage() {
                 We retain your personal profile data, CPD logs, and anonymized appraisal cycles only for as long as your account remains active with us. This ensures your historical data is reliably available for your annual appraisals.
               </p>
               <p>
-                You may delete your account via the <strong>Settings</strong> page. That removes your profile and the chat, CPD, PDP, tool history, memories, and PSQ/MSF/Teaching Feedback records stored against it. A content report you submitted may be kept so we can review the issue. Deletion does not reach copies already sent to an AI provider.
+                You may delete your account via the <strong>Settings</strong> page. That cancels any active Stripe subscription, then removes your profile and the chat, CPD, PDP, tool history, memories, and PSQ/MSF/Teaching Feedback records stored against it. A content report you submitted may be kept so we can review the issue. Deletion does not reach copies already sent to an AI provider.
               </p>
             </section>
 

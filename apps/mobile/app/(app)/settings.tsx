@@ -182,7 +182,7 @@ const SettingsScreen = () => {
         <Text style={[styles.copy, { color: colors.textMuted }]}>
           {isPro
             ? "You are currently on Umbil Pro. Manage your payment methods, download invoices, or cancel your plan on the website."
-            : "You are currently on the Free plan. Upgrade to unlock Deep Dive Q&A and unlimited features."}
+            : "You are currently on the Free plan. Upgrade to unlock unlimited questions, tools, and appraisal reports."}
         </Text>
         {isPro ? (
           <Pressable

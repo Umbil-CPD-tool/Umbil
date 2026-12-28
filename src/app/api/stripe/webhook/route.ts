@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { supabaseService } from "@/lib/supabaseService";
 import { sendProWelcomeEmail } from "@/lib/email/proWelcome";
+import { sendTeamPurchaseAlert } from "@/lib/email/teamPurchaseAlert";
 import { recordConversionEvent } from "@/lib/analytics/recordConversionEvent";
 import {
   cancelledDuringTrial,
@@ -118,6 +119,24 @@ export async function POST(req: NextRequest) {
             });
           } else {
             console.error("Pro welcome email skipped: no recipient email for user", userId);
+          }
+
+          if (planType === "team_monthly" || planType === "team_annual") {
+            try {
+              await sendTeamPurchaseAlert({
+                planType,
+                buyerEmail: to,
+                buyerName: profile?.full_name,
+                userId,
+                checkoutSessionId: session.id,
+                customerId,
+              });
+            } catch (alertError) {
+              console.error(
+                "Team purchase alert failed:",
+                alertError instanceof Error ? alertError.message : alertError
+              );
+            }
           }
 
           const subscriptionId =
