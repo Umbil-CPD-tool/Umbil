@@ -194,7 +194,7 @@ const MsfDetailScreen = () => {
   };
 
   const { apiUrl } = getPublicEnv();
-  const origin = apiUrl.replace(/\/$/, "") || "https://umbil.ai";
+  const origin = apiUrl.replace(/\/$/, "") || "https://umbil.co.uk";
   const shareUrl = `${origin}/m/${id}`;
 
   useEffect(() => {

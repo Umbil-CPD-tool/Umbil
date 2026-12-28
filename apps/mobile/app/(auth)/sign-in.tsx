@@ -68,7 +68,7 @@ export default function SignInScreen() {
   };
 
   const openWeb = (path: string) => {
-    const root = apiUrl.replace(/\/$/, "") || "https://umbil.ai";
+    const root = apiUrl.replace(/\/$/, "") || "https://umbil.co.uk";
     void Linking.openURL(`${root}${path}`);
   };
 

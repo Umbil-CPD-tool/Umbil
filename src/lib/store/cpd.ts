@@ -1,7 +1,5 @@
-import { CPD_USAGE_FEATURE, FREE_CPD_LIMIT } from "@umbil/shared";
 import { supabase } from "@/lib/supabase";
 import { type PostgrestError } from "@supabase/supabase-js";
-import { checkAndTrackUsage } from "./usage";
 import type { CPDEntry } from "./types";
 
 export type { CPDEntry } from "./types";
@@ -137,59 +135,48 @@ export async function addCPD(
     };
   }
 
-  if (session.access_token) {
-    await fetch("/api/usage/allowance", {
-      headers: { Authorization: `Bearer ${session.access_token}` },
-    }).catch(() => null);
+  if (!session.access_token) {
+    return {
+      data: null,
+      error: {
+        message: "User not authenticated. Please refresh or sign in again.",
+        details: "",
+        hint: "",
+        code: "401",
+      } as any,
+    };
   }
 
-  const isAllowed = options?.exemptFromFreeLimit
-    ? true
-    : await checkAndTrackUsage(user.id, CPD_USAGE_FEATURE, FREE_CPD_LIMIT, "monthly");
+  const response = await fetch("/api/cpd", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify({
+      timestamp: entry.timestamp || new Date().toISOString(),
+      question: entry.question,
+      answer: entry.answer,
+      reflection: entry.reflection || null,
+      tags: entry.tags || [],
+      duration: entry.duration || 10,
+    }),
+  });
+
   if (typeof window !== "undefined" && !options?.exemptFromFreeLimit) {
     window.dispatchEvent(new Event("umbil-usage-changed"));
   }
-  if (!isAllowed) {
-    void (async () => {
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const token = sessionData.session?.access_token;
-        await fetch("/api/analytics/funnel", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({
-            event: "limit_reached",
-            surface: "cpd",
-            feature: "cpd",
-            source: "cpd",
-            channel: "web",
-          }),
-          keepalive: true,
-        });
-      } catch {
-        // Analytics must not block the limit message.
-      }
-    })();
+
+  const payload = await response.json().catch(() => ({}));
+  if (response.status === 403 || payload.error === "LIMIT_REACHED") {
     return { data: null, error: { message: "LIMIT_REACHED" } as any };
   }
+  if (!response.ok) {
+    return {
+      data: null,
+      error: { message: payload.error || "Could not save this learning log." } as any,
+    };
+  }
 
-  const payload = {
-    user_id: user.id,
-    timestamp: new Date().toISOString(),
-    question: entry.question,
-    answer: entry.answer,
-    reflection: entry.reflection || null,
-    tags: entry.tags || [],
-    duration: entry.duration || 10,
-  };
-
-  const { data, error } = await supabase
-    .from(CPD_TABLE)
-    .insert(payload)
-    .select()
-    .single();
-  return { data: data as CPDEntry | null, error };
+  return { data: (payload.data as CPDEntry) ?? null, error: null };
 }

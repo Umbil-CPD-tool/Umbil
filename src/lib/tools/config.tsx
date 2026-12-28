@@ -63,7 +63,7 @@ export const TOOLS_CONFIG: ToolConfig[] = [
     icon: Icons.Triage,
     placeholder:
       'Paste the patient\'s AccuRx / online message, e.g. "I\'ve had a headache for a few days and it\'s not going away"',
-    desc: "Drafts a calm triage reply with red-flag questions and safety-netting — screening only.",
+    desc: "Drafts a screening reply for the clinician to review and send. It does not decide urgency or disposition.",
   },
   {
     id: "safety_netting",

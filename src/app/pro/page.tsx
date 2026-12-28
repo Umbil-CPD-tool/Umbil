@@ -236,7 +236,7 @@ export default function ProPage() {
         <div className="text-center max-w-3xl mx-auto mb-10">
           <h2 className="text-3xl font-extrabold mb-4 text-[var(--umbil-text)]">Pricing</h2>
           <p className="text-lg text-[var(--umbil-muted)] mb-6">
-            Choose the plan that works for you or your team. Whether you’re a medical student, trainee, GP, nurse, pharmacist, ANP or consultant, Umbil helps you answer clinical questions, reduce admin, capture learning and prepare for appraisal, all within a single platform.
+            Umbil is intended for healthcare professionals, trainees, and medical students who practise or train in the United Kingdom, including international medical graduates working in UK healthcare. Choose the plan that works for you or your team.
           </p>
         </div>
 

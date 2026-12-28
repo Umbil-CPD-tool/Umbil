@@ -213,6 +213,10 @@ export default function MsfTab({ onRef }: { onRef?: (ref: any) => void }) {
                         </div>
                     </div>
 
+                    <p className="mb-6 text-sm text-[var(--umbil-text)] bg-[var(--umbil-brand-teal)]/5 border border-[var(--umbil-brand-teal)]/20 rounded-xl p-3">
+                        Free to collect responses • Pro unlocks full appraisal pack &amp; PDF
+                    </p>
+
                     <div className="flex gap-3">
                         <button type="button" onClick={() => setIsMsfModalOpen(false)} className="flex-1 py-3 text-[var(--umbil-text)] font-bold hover:bg-[var(--umbil-hover-bg)] rounded-xl transition-colors">Cancel</button>
                         <button type="submit" disabled={creatingMsf} className="flex-1 py-3 bg-[var(--umbil-brand-teal)] text-white font-bold rounded-xl hover:bg-teal-700 transition-colors">

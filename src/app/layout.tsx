@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     "clinical safety netting tool",
     "SBAR generator",
     "medical scribe UK",
-    "clinical decision support",
+    "UK clinical reference",
     "GMC reflection generator",
   ],
   openGraph: {

@@ -27,7 +27,7 @@ cp .env.example .env
 Fill in the Supabase project URL and **anon (publishable) key** — never the `service_role` secret. For anything other than a local Next.js backend, set:
 
 ```
-EXPO_PUBLIC_API_URL=https://umbil.ai
+EXPO_PUBLIC_API_URL=https://umbil.co.uk
 ```
 
 Do not commit `.env`. The same three `EXPO_PUBLIC_*` values must be set as EAS secrets / environment variables for store builds.
@@ -59,8 +59,10 @@ npm run start:dev-client
 
 ## Store release
 
+**Android / Play Console step-by-step:** see [ANDROID_PLAY_CONSOLE.md](./ANDROID_PLAY_CONSOLE.md) (package id, AAB vs APK, Internal testing, Data safety hints, smoke checklist).
+
 1. `eas login` then `cd apps/mobile && eas init` (creates the EAS project and sets `extra.eas.projectId` — leave `extra` empty until this runs).
-2. Copy `.env.example` → `.env` with **production** values (`EXPO_PUBLIC_API_URL=https://umbil.ai`, real Supabase URL + anon key).
+2. Copy `.env.example` → `.env` with **production** values (`EXPO_PUBLIC_API_URL=https://umbil.co.uk`, real Supabase URL + anon key).
 3. Set the same variables on EAS for the production profile (`eas secret:create` or the EAS dashboard env UI). Do not put secrets in `eas.json` or `app.json`.
 4. Build store binaries:
    ```bash
@@ -73,7 +75,7 @@ npm run start:dev-client
    eas submit --profile production --platform ios
    eas submit --profile production --platform android
    ```
-6. Store listing: screenshots, privacy URL **https://umbil.ai/privacy**, support email, and account deletion (already in Settings). Complete Play Data safety and the App Store Connect encryption question (HTTPS + OS keychain / typical Expo SecureStore + local AES session — generally exempt; confirm in the console). See [FEATURES.md](./FEATURES.md) for the remaining human tasks (AASA / assetlinks, Apple + Google accounts).
+6. Store listing: screenshots, privacy URL **https://umbil.co.uk/privacy**, support email, and account deletion (already in Settings). Complete Play Data safety and the App Store Connect encryption question (HTTPS + OS keychain / typical Expo SecureStore + local AES session — generally exempt; confirm in the console). See [FEATURES.md](./FEATURES.md) for the remaining human tasks (AASA / assetlinks, Apple + Google accounts).
 
 ## Feature status
 
@@ -89,7 +91,7 @@ The app is **portrait-locked**. iPad is supported (`supportsTablet`); Android ta
 
 ### 1. Start Metro
 
-From `apps/mobile` (with `.env` pointing at `EXPO_PUBLIC_API_URL=https://umbil.ai`):
+From `apps/mobile` (with `.env` pointing at `EXPO_PUBLIC_API_URL=https://umbil.co.uk`):
 
 ```bash
 npm start
