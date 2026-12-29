@@ -15,7 +15,7 @@ export default function TermsPage() {
       <div className="container max-w-4xl mx-auto py-12 px-4">
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold mb-4">Terms of Use</h1>
-          <p className="text-slate-500">Last updated: {new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</p>
+          <p className="text-slate-500">Last updated: 29 December 2026</p>
         </div>
 
         <div className="card mb-8">
@@ -92,7 +92,7 @@ export default function TermsPage() {
                 <li>Any other information that could identify an individual patient</li>
               </ul>
               <p className="text-sm">
-                While we employ automated filters to detect and redact inadvertent identifiers, you remain fully responsible for ensuring that all content you submit is anonymised at the source. 
+                Automated pre-processing helps strip common personal identifiers before AI processing as an additional safeguard. Because automated filters cannot catch every identifier, you remain fully responsible for ensuring that all content you submit is anonymised at the source.
                 Deliberately uploading patient-identifiable data constitutes a material breach of these Terms.
               </p>
             </section>
@@ -114,13 +114,24 @@ export default function TermsPage() {
                 We may suspend, withdraw, modify, or update the Service (or any part of it) without notice.
               </p>
               <p>
-                Access to the Service may be subject to fair usage limits depending on your subscription tier (Free vs. Umbil Pro). We reserve the right to enforce rate limits or pause accounts that exhibit automated, abusive, or excessively high-volume query patterns.
+                Access to the Service may be subject to fair usage limits depending on your plan: Free, Umbil Pro, Umbil Student, or Umbil Team. We reserve the right to enforce rate limits or pause accounts that exhibit automated, abusive, or excessively high-volume query patterns.
               </p>
+            </section>
+
+            <section>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">7. Subscriptions and billing</h2>
+              <ul className="list-disc pl-5 space-y-2 text-sm">
+                <li>Umbil Pro is £14.99 a month or £119 a year. New Pro subscriptions include a 7-day free trial. Unless you cancel before the trial ends, the subscription starts and the chosen price is charged.</li>
+                <li>Umbil Student is £4.99 a month for an account with a verified .ac.uk email. It has no free trial.</li>
+                <li>Umbil Team is £99 a month or £792 a year for up to 10 clinicians. It has no free trial. Seat setup is arranged after purchase.</li>
+                <li>Paid plans renew automatically until you cancel. You can cancel from Settings, using Manage Subscription. Cancellation stops the next renewal. Access continues until the end of the period already paid for, or until the trial ends if you cancel during the trial.</li>
+                <li>Deleting your account cancels any active subscription. Billing questions can be sent to support@umbil.co.uk.</li>
+              </ul>
             </section>
 
             {/* 7. Intellectual Property & Data Rights */}
             <section>
-              <h2 className="text-xl font-semibold mb-3 text-teal-600">7. Intellectual Property & Data Ownership</h2>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">8. Intellectual Property & Data Ownership</h2>
               <ul className="list-disc pl-5 space-y-2">
                 <li>
                   <strong>Our Content:</strong> The Service and its original content, RAG (Retrieval-Augmented Generation) knowledge bases, features, and functionality are and will remain the exclusive property of Mastering Medicine Ltd.
@@ -133,7 +144,10 @@ export default function TermsPage() {
 
             {/* 8. Limitation of Liability */}
             <section>
-              <h2 className="text-xl font-semibold mb-3 text-teal-600">8. Limitation of Liability</h2>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">9. Limitation of Liability</h2>
+              <p className="mb-2">
+                Nothing in these Terms excludes or limits liability for death or personal injury caused by negligence, for fraud or fraudulent misrepresentation, or for any other liability that cannot be excluded under the Unfair Contract Terms Act 1977 or other applicable law.
+              </p>
               <p className="mb-2">
                 To the maximum extent permitted by applicable law, Mastering Medicine Ltd shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including but not limited to loss of profits, data, or goodwill.
               </p>
@@ -144,7 +158,7 @@ export default function TermsPage() {
 
             {/* 9. Indemnity */}
             <section>
-              <h2 className="text-xl font-semibold mb-3 text-teal-600">9. Indemnity</h2>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">10. Indemnity</h2>
               <p className="mb-2">
                 You agree to indemnify and hold harmless Mastering Medicine Ltd from and against any claims, damages, losses, liabilities, costs, or expenses arising out of:
               </p>
@@ -157,7 +171,7 @@ export default function TermsPage() {
 
             {/* 10. Changes */}
             <section>
-              <h2 className="text-xl font-semibold mb-3 text-teal-600">10. Changes to These Terms</h2>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">11. Changes to These Terms</h2>
               <p>
                 We may update these Terms from time to time. Continued use of the Service after any changes take effect constitutes acceptance of the revised Terms.
               </p>
@@ -165,7 +179,7 @@ export default function TermsPage() {
 
             {/* 11. Governing Law */}
             <section>
-              <h2 className="text-xl font-semibold mb-3 text-teal-600">11. Governing Law & Jurisdiction</h2>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">12. Governing Law & Jurisdiction</h2>
               <p>
                 These Terms are governed by and construed in accordance with the laws of England and Wales.
                 Any disputes arising out of or in connection with these Terms or the Service shall be subject to the exclusive jurisdiction of the courts of England and Wales.
@@ -174,7 +188,7 @@ export default function TermsPage() {
 
             {/* 12. Contact */}
             <section>
-              <h2 className="text-xl font-semibold mb-3 text-teal-600">12. Contact Us</h2>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">13. Contact Us</h2>
               <p>
                 If you have any questions about these Terms, please contact us at: <a href="mailto:support@umbil.co.uk" className="underline hover:text-teal-500">support@umbil.co.uk</a>
               </p>

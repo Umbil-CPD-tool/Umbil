@@ -4,51 +4,39 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Trust Centre",
   description:
-    "How Umbil handles security, data, and governance. What is in place, and which certifications are not yet held.",
+    "How Umbil handles security, data, clinical governance, and the certifications it does not yet hold.",
 };
 
 const controls = [
   {
     title: "Encryption",
-    body: "The site is served over HTTPS. The database is encrypted at rest by Supabase. Umbil does not add a separate encryption layer on each column.",
+    body: "All traffic is encrypted in transit (HTTPS/TLS). Data is encrypted at rest within our UK database infrastructure.",
   },
   {
     title: "Accounts and access",
-    body: "Clinicians sign in with email and password. Row-level security limits clinical records to the account that created them. Admin access is a separate flag, and billing fields cannot be self-upgraded.",
+    body: "Access is protected by authenticated sessions, strict per-user database isolation (Row-Level Security), and role-based access controls with server-side billing verification.",
   },
   {
     title: "Where data lives",
-    body: "The production database is in London (eu-west-2). The application is hosted on Vercel.",
+    body: "The production database is in London, UK. The application is hosted on Vercel.",
   },
   {
     title: "AI providers",
-    body: "Answers, document tools, and dictation are processed by OpenAI or Together. We do not use your inputs to train Umbil's own models. Deleting an account does not delete a copy already sent to a provider.",
-  },
-  {
-    title: "Patient identifiers",
-    body: "Umbil is not a patient record. Do not enter patient names, NHS numbers, or other identifiers. Automated checks remove some patterns before certain AI steps. They do not catch every identifier.",
+    body: "Answers, document tools, and dictation are processed through commercial APIs from OpenAI or Together. Those API inputs are not used to train the providers' models by default. We do not use your inputs to train Umbil's own models.",
   },
   {
     title: "Your records",
-    body: "You can export CPD from the app and delete the account from Settings. Deletion cancels any active Stripe subscription, then removes the profile and the chat, learning, tool, memory, and survey records stored against it.",
+    body: "You can export learning logs from the app and delete the account from Settings. Deletion cancels any active Stripe subscription, then removes the profile and the chat, learning, tool, memory, and survey records stored against it.",
   },
 ];
 
 const subprocessors = [
-  ["Supabase", "Authentication and database", "London (eu-west-2)"],
-  ["Vercel", "Application hosting and web analytics", "Global edge"],
-  ["OpenAI", "Clinical answers and embeddings", "Provider region"],
-  ["Together", "Document tools, memory, and dictation", "Provider region"],
-  ["Stripe", "Subscriptions", "Provider region"],
-  ["Resend", "Transactional email", "Provider region"],
-];
-
-const notHeld = [
-  "ISO 27001",
-  "Cyber Essentials or Cyber Essentials Plus",
-  "NHS Data Security and Protection Toolkit (DSPT)",
-  "NHS Digital Technology Assessment Criteria (DTAC)",
-  "DCB0129 clinical safety case",
+  ["Supabase", "Authentication and database", "London, UK"],
+  ["Vercel", "Application hosting and web analytics", "Global"],
+  ["OpenAI", "Clinical answers and drafting", "US / Global (API)"],
+  ["Together", "Document tools, memory, and dictation", "US / Global (API)"],
+  ["Stripe", "Subscriptions", "US / EU"],
+  ["Resend", "Transactional email", "US / EU"],
 ];
 
 export default function TrustPage() {
@@ -58,7 +46,7 @@ export default function TrustPage() {
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold mb-4">Trust Centre</h1>
           <p className="text-slate-500">
-            Security and governance for Umbil, operated by Mastering Medicine Ltd (SC677347). Last updated 28 December 2026.
+            Security and governance for Umbil, operated by Mastering Medicine Ltd (SC677347). Last updated 29 December 2026.
           </p>
         </div>
 
@@ -100,9 +88,9 @@ export default function TrustPage() {
                 identifiable data.
               </p>
               <p>
-                Some AI steps pass text through automated checks that remove emails, phone numbers, and long number
-                runs. Those checks do not catch every name or identifier. Do not rely on them. You remain responsible
-                for anonymising anything you paste into Umbil.
+                Automated pre-processing helps strip common personal identifiers before AI processing as an additional
+                safeguard. Because automated filters cannot catch every identifier, clinicians remain responsible for
+                ensuring no patient-identifiable information is entered.
               </p>
             </section>
 
@@ -112,9 +100,8 @@ export default function TrustPage() {
                 <li>Mastering Medicine Ltd is the data controller for personal information processed through umbil.co.uk and the Umbil app.</li>
                 <li>We process account, professional profile, learning, and appraisal-tool data to run the service.</li>
                 <li>Conversations and CPD records stay visible to the account holder unless that person exports or shares them.</li>
-                <li>You can export learning logs and delete your account from Settings. Deletion cancels any active Stripe subscription and erases the Umbil records stored against that account.</li>
                 <li>
-                  UK GDPR rights, cookies, and retention are set out in the{" "}
+                  Lawful bases, international transfers, cookies, retention, and UK GDPR rights, including the right to complain to the ICO, are set out in the{" "}
                   <Link href="/privacy" className="underline hover:text-teal-500">Privacy Policy</Link>.
                 </li>
               </ul>
@@ -123,8 +110,9 @@ export default function TrustPage() {
             <section>
               <h2 className="text-xl font-semibold mb-3 text-teal-600">Clinical governance</h2>
               <ul className="list-disc pl-5 space-y-2 text-sm">
-                <li>Umbil is built for UK clinicians and draws on sources such as NICE, SIGN, and the BNF.</li>
+                <li>Umbil is built by UK doctors for UK clinicians and draws on sources such as NICE, SIGN, and the BNF.</li>
                 <li>Outputs can contain errors, omissions, or outdated information. Check every output before use.</li>
+                <li>If an answer looks wrong, use the report control on that answer. We review those reports as part of clinical safety follow-up.</li>
                 <li>PSQ, MSF, and Teaching Feedback tools store anonymised survey responses for appraisal evidence.</li>
                 <li>Umbil does not replace local clinical governance, appraisal portfolios, or employer information-governance rules.</li>
               </ul>
@@ -152,25 +140,27 @@ export default function TrustPage() {
                   </tbody>
                 </table>
               </div>
-            </section>
-
-            <section>
-              <h2 className="text-xl font-semibold mb-3 text-teal-600">Certifications we do not hold</h2>
-              <p className="mb-3 text-sm">
-                These are not claimed. We will list a certification here only after the certificate or submission exists.
+              <p className="mt-3 text-sm">
+                Some providers process data outside the UK. Those transfers are covered in the{" "}
+                <Link href="/privacy" className="underline hover:text-teal-500">Privacy Policy</Link>.
               </p>
-              <ul className="list-disc pl-5 space-y-1 text-sm">
-                {notHeld.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
             </section>
 
             <section>
-              <h2 className="text-xl font-semibold mb-3 text-teal-600">Report a vulnerability</h2>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">Governance and compliance roadmap</h2>
+              <p className="mb-3 text-sm">
+                Umbil follows UK GDPR, keeps the production database in London, UK, and is built so clinicians should not enter patient-identifiable information. Clinical use stays with the clinician, who checks every output.
+              </p>
               <p className="text-sm">
-                Email <a href="mailto:support@umbil.co.uk" className="underline hover:text-teal-500">support@umbil.co.uk</a>.
-                Please include the page or endpoint, what you observed, and how to reproduce it. Do not include patient information.
+                We do not currently hold ISO 27001, Cyber Essentials, the NHS Data Security and Protection Toolkit, DTAC, or a DCB0129 clinical safety case. We plan to work toward formal assurance, including Cyber Essentials, DSPT, and DCB0129, as we expand into NHS organisational deployments.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">Responsible disclosure</h2>
+              <p className="text-sm">
+                Email <a href="mailto:support@umbil.co.uk" className="underline hover:text-teal-500">support@umbil.co.uk</a> with
+                details of the issue and steps to reproduce, without patient data. We aim to acknowledge reports within 2 working days.
                 You can also use the{" "}
                 <Link href="/settings/contact" className="underline hover:text-teal-500">Contact page</Link>.
               </p>
