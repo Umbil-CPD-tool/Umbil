@@ -273,7 +273,7 @@ Copy [`.env.example`](./.env.example) to `.env.local`. Never put secrets in clie
 | `ENGAGEMENT_REPORT_TO` | Server | Weekly admin email list |
 | `ENGAGEMENT_REPORT_SLACK_WEBHOOK` | Server | Optional Slack copy of that report |
 
-Mobile (`apps/mobile/.env`): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_URL` (`https://umbil.ai` in production).
+Mobile (`apps/mobile/.env`): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_URL` (`https://umbil.co.uk` in production).
 
 ---
 
@@ -325,7 +325,7 @@ Web is deployed on **Vercel**. Production origin is `https://umbil.co.uk`.
 3. Stripe webhook endpoint: `https://umbil.co.uk/api/stripe/webhook`.
 4. `vercel.json` schedules `/api/cron/engagement-report` at `0 7 * * 1`. Protect it with `CRON_SECRET`.
 
-Mobile store binaries: `eas build --profile production` then `eas submit`, documented in the mobile README. Privacy URL for stores: `https://umbil.ai/privacy`.
+Mobile store binaries: `eas build --profile production` then `eas submit`, documented in the mobile README. Privacy URL for stores: `https://umbil.co.uk/privacy`.
 
 ---
 

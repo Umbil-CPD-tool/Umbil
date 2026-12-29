@@ -225,6 +225,7 @@ export const SideMenu = ({ navigation }: DrawerContentComponentProps) => {
               { label: "Blog", onPress: openBlog, isNew: showBlogNew },
               { label: "Research", onPress: openResearch },
               { label: "About", onPress: () => void Linking.openURL(`${origin}/about`) },
+              { label: "Trust", onPress: () => void Linking.openURL(`${origin}/trust`) },
               {
                 label: "Quick Tour",
                 onPress: () => {

@@ -7,6 +7,7 @@ import { ArrowRight, CheckCircle2, HelpCircle } from "lucide-react";
 import { TrustFooter } from "@/components/landing/LandingSections";
 import { motion } from "framer-motion";
 import { useUserEmail } from "@/hooks/useUserEmail";
+import { landingDestination } from "@/lib/landingDestination";
 
 interface WorkflowPageProps {
   title: string;
@@ -42,7 +43,7 @@ export default function WorkflowLandingPage({
   const { email, loading } = useUserEmail();
 
   // 2. Determine where the button should take them
-  const destination = email ? `/dashboard?tool=${toolId}` : "/auth";
+  const destination = landingDestination(toolId, Boolean(email));
   const buttonText = email ? "Open Tool Now" : "Try this tool for free";
 
   return (

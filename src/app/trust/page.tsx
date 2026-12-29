@@ -30,7 +30,7 @@ const controls = [
   },
   {
     title: "Your records",
-    body: "You can export CPD from the app and delete the account from Settings. Deletion removes the profile and the chat, learning, tool, memory, and survey records stored against it.",
+    body: "You can export CPD from the app and delete the account from Settings. Deletion cancels any active Stripe subscription, then removes the profile and the chat, learning, tool, memory, and survey records stored against it.",
   },
 ];
 
@@ -58,12 +58,27 @@ export default function TrustPage() {
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold mb-4">Trust Centre</h1>
           <p className="text-slate-500">
-            Security and governance for Umbil, operated by Mastering Medicine Ltd (SC677347). Last updated 11 December 2026.
+            Security and governance for Umbil, operated by Mastering Medicine Ltd (SC677347). Last updated 28 December 2026.
           </p>
         </div>
 
         <div className="card mb-8">
           <div className="card__body space-y-8">
+            <section className="p-5 bg-red-50/50 border border-red-200 rounded-lg dark:bg-red-900/10 dark:border-red-800">
+              <h2 className="text-xl font-bold mb-3 text-red-700 dark:text-red-500">
+                Not a medical device
+              </h2>
+              <p className="mb-2">
+                Umbil is not a medical device and is not intended for diagnosis, cure, mitigation, treatment, or
+                prevention of disease. It does not independently diagnose, prescribe, or make clinical decisions.
+              </p>
+              <p>
+                Clinicians remain responsible for reviewing every output against authoritative sources such as NICE,
+                SIGN, and the BNF, and for all decisions about patient care. Umbil is not for emergencies or
+                time-critical decisions.
+              </p>
+            </section>
+
             <section>
               <h2 className="text-xl font-semibold mb-3 text-teal-600">What is in place</h2>
               <ul className="space-y-4">
@@ -73,6 +88,45 @@ export default function TrustPage() {
                     <p className="text-sm">{item.body}</p>
                   </li>
                 ))}
+              </ul>
+            </section>
+
+            <section className="p-4 bg-amber-50/50 border border-amber-200 rounded-lg dark:bg-amber-900/10 dark:border-amber-800">
+              <h2 className="text-xl font-bold mb-3 text-amber-700 dark:text-amber-500">
+                Patient identifiers and PII
+              </h2>
+              <p className="mb-2 font-medium">
+                Umbil is not a patient record. Do not enter patient names, NHS numbers, dates of birth, or other
+                identifiable data.
+              </p>
+              <p>
+                Some AI steps pass text through automated checks that remove emails, phone numbers, and long number
+                runs. Those checks do not catch every name or identifier. Do not rely on them. You remain responsible
+                for anonymising anything you paste into Umbil.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">UK GDPR</h2>
+              <ul className="list-disc pl-5 space-y-2 text-sm">
+                <li>Mastering Medicine Ltd is the data controller for personal information processed through umbil.co.uk and the Umbil app.</li>
+                <li>We process account, professional profile, learning, and appraisal-tool data to run the service.</li>
+                <li>Conversations and CPD records stay visible to the account holder unless that person exports or shares them.</li>
+                <li>You can export learning logs and delete your account from Settings. Deletion cancels any active Stripe subscription and erases the Umbil records stored against that account.</li>
+                <li>
+                  UK GDPR rights, cookies, and retention are set out in the{" "}
+                  <Link href="/privacy" className="underline hover:text-teal-500">Privacy Policy</Link>.
+                </li>
+              </ul>
+            </section>
+
+            <section>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">Clinical governance</h2>
+              <ul className="list-disc pl-5 space-y-2 text-sm">
+                <li>Umbil is built for UK clinicians and draws on sources such as NICE, SIGN, and the BNF.</li>
+                <li>Outputs can contain errors, omissions, or outdated information. Check every output before use.</li>
+                <li>PSQ, MSF, and Teaching Feedback tools store anonymised survey responses for appraisal evidence.</li>
+                <li>Umbil does not replace local clinical governance, appraisal portfolios, or employer information-governance rules.</li>
               </ul>
             </section>
 
@@ -117,6 +171,8 @@ export default function TrustPage() {
               <p className="text-sm">
                 Email <a href="mailto:support@umbil.co.uk" className="underline hover:text-teal-500">support@umbil.co.uk</a>.
                 Please include the page or endpoint, what you observed, and how to reproduce it. Do not include patient information.
+                You can also use the{" "}
+                <Link href="/settings/contact" className="underline hover:text-teal-500">Contact page</Link>.
               </p>
             </section>
 

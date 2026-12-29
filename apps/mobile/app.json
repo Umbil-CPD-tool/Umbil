@@ -12,8 +12,8 @@
       "bundleIdentifier": "ai.umbil.app",
       "buildNumber": "1",
       "associatedDomains": [
-        "applinks:umbil.ai",
-        "applinks:www.umbil.ai"
+        "applinks:umbil.co.uk",
+        "applinks:www.umbil.co.uk"
       ],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -37,7 +37,25 @@
           "data": [
             {
               "scheme": "https",
-              "host": "umbil.ai",
+              "host": "umbil.co.uk",
+              "pathPrefix": "/auth"
+            },
+            {
+              "scheme": "umbil"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "umbil.co.uk",
               "pathPrefix": "/auth"
             },
             {
@@ -52,7 +70,10 @@
       ],
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ]
     },
     "web": {
@@ -90,6 +111,12 @@
         "projectId": "8a492482-37bc-4e5a-be23-07352133628a"
       }
     },
-    "owner": "umbil"
+    "owner": "umbil",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/8a492482-37bc-4e5a-be23-07352133628a"
+    }
   }
 }

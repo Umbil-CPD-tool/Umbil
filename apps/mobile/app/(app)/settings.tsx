@@ -1,6 +1,6 @@
-import { Stack, router } from "expo-router";
+import { Stack, router, useFocusEffect } from "expo-router";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -48,7 +48,7 @@ const SettingsScreen = () => {
   const { apiUrl } = getPublicEnv();
   const origin = apiUrl.replace(/\/$/, "");
 
-  useEffect(() => {
+  const loadProfile = useCallback(() => {
     void (async () => {
       const profile = await getMyProfile();
       if (profile) {
@@ -60,6 +60,12 @@ const SettingsScreen = () => {
       setPhiAccepted(ack === "yes");
     })();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadProfile();
+    }, [loadProfile])
+  );
 
   const saveCommsPref = async () => {
     setSavingComms(true);
@@ -110,7 +116,7 @@ const SettingsScreen = () => {
     }
     Alert.alert(
       "Delete account",
-      "Are you sure you want to permanently delete your Umbil account? This action cannot be undone and all your CPD data will be lost.",
+      "Are you sure you want to permanently delete your Umbil account? This cancels any active subscription, cannot be undone, and all your CPD data will be lost.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -182,7 +188,7 @@ const SettingsScreen = () => {
         <Text style={[styles.copy, { color: colors.textMuted }]}>
           {isPro
             ? "You are currently on Umbil Pro. Manage your payment methods, download invoices, or cancel your plan on the website."
-            : "You are currently on the Free plan. Upgrade to unlock Deep Dive Q&A and unlimited features."}
+            : "You are currently on the Free plan. Upgrade to unlock unlimited questions, tools, and appraisal reports."}
         </Text>
         {isPro ? (
           <Pressable
@@ -295,8 +301,9 @@ const SettingsScreen = () => {
           a CSV from the Learning Log (Right to Data Portability).
         </Text>
         <Text style={[styles.phiFixed, { color: colors.textMuted }]}>
-          I understand that deleting my account below performs a full remote
-          erasure of my data (Right to Erasure).
+          I understand that deleting my account below cancels any active
+          subscription and performs a full remote erasure of my data (Right to
+          Erasure).
         </Text>
         <Pressable
           style={[
@@ -324,6 +331,11 @@ const SettingsScreen = () => {
         </Pressable>
 
         <Text style={[styles.section, { color: colors.textMuted }]}>Legal</Text>
+        <Pressable onPress={() => void Linking.openURL(`${origin}/trust`)}>
+          <Text style={[styles.link, { color: colors.primary }]}>
+            Trust Centre
+          </Text>
+        </Pressable>
         <Pressable onPress={() => void Linking.openURL(`${origin}/privacy`)}>
           <Text style={[styles.link, { color: colors.primary }]}>
             Privacy Policy
@@ -339,8 +351,9 @@ const SettingsScreen = () => {
           Danger Zone: Account Deletion
         </Text>
         <Text style={[styles.copy, { color: colors.textMuted }]}>
-          Permanently delete your Umbil user profile and all associated remote
-          CPD/PDP data. Type DELETE to confirm.
+          Permanently delete your Umbil user profile, cancel any active
+          subscription, and erase associated remote CPD/PDP data. Type DELETE
+          to confirm.
         </Text>
         <TextInput
           style={[

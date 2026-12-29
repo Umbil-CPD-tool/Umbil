@@ -13,7 +13,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Who can use Umbil?",
-    a: "Umbil is designed for clinicians at every stage of their career, from medical school through to consultant and GP level, supporting learning and clinical workflow across healthcare settings."
+    a: "Umbil is intended for healthcare professionals, trainees, and medical students who practise or train in the United Kingdom, including international medical graduates working in UK healthcare."
   },
   {
     q: "How does Umbil help reduce clinical admin workload?",
@@ -21,7 +21,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Is Umbil based on trusted UK clinical guidance?",
-    a: "Yes. Umbil collates information from trusted UK sources including NICE and SIGN, presenting structured summaries designed for real clinical decision support."
+    a: "Yes. Umbil collates information from trusted UK sources including NICE and SIGN, presenting structured summaries as clinical reference for the clinician to review."
   },
   {
     q: "Can Umbil generate referral letters automatically?",
@@ -53,7 +53,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Can international clinicians use Umbil?",
-    a: "Yes. Umbil is designed for clinicians globally and is particularly useful for international medical graduates working within the UK and other healthcare systems."
+    a: "Umbil is designed for UK clinical practice. International medical graduates working in UK healthcare can use it. We make no representation that it is appropriate for use outside the UK."
   },
   {
     q: "Is Umbil secure to use in clinical environments?",
@@ -109,7 +109,7 @@ export default function AboutPage() {
               The platform helps clinicians retrieve trusted guidance from NICE and SIGN, draft structured clinical documentation in seconds, generate patient friendly advice, and capture clinical learning automatically while working. Learning can be exported and uploaded to FourteenFish, Agilio Clarity, SOAR, or Turas. The aim is simple: reduce cognitive load, save time, and allow clinicians to focus more fully on patient care.
             </p>
             <p className="section-description" style={{ fontSize: '1.05rem', lineHeight: 1.6 }}>
-              Umbil is designed for use across the entire clinical career journey, from medical school to senior practice, supporting both learning and real time clinical work.
+              Umbil is intended for healthcare professionals, trainees, and medical students who practise or train in the United Kingdom, including international medical graduates working in UK healthcare.
             </p>
           </div>
         </div>

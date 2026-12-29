@@ -171,7 +171,7 @@ const PsqDetailScreen = () => {
   const [kioskLoading, setKioskLoading] = useState(true);
   const webviewRef = useRef<WebView>(null);
   const { apiUrl } = getPublicEnv();
-  const origin = apiUrl.replace(/\/$/, "") || "https://umbil.ai";
+  const origin = apiUrl.replace(/\/$/, "") || "https://umbil.co.uk";
   const shareUrl = `${origin}/s/${id}`;
   const kioskUrl = `${shareUrl}?kiosk=true`;
   const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(

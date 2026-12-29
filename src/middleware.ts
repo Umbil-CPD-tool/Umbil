@@ -65,7 +65,9 @@ export async function middleware(request: NextRequest) {
 
   // Exact segment match only. A plain startsWith would also catch the public
   // marketing pages /psq-appraisals and /msf-appraisals and bounce them to login.
-  const isProtected = protectedPaths.some(
+  // /settings/contact stays public so buyers and locked-out users can reach support.
+  const isPublicContactPage = request.nextUrl.pathname === "/settings/contact";
+  const isProtected = !isPublicContactPage && protectedPaths.some(
     (path) =>
       request.nextUrl.pathname === path ||
       request.nextUrl.pathname.startsWith(`${path}/`)

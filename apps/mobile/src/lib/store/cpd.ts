@@ -1,8 +1,7 @@
-import { CPD_USAGE_FEATURE, FREE_CPD_LIMIT, type CPDEntry } from "@umbil/shared";
+import { API_PATHS, type CPDEntry } from "@umbil/shared";
 
 import { getSupabase } from "../supabase";
-import { checkAndTrackUsage } from "./usage";
-import { getAllowance, trackFunnelEvent } from "../api";
+import { getPublicEnv } from "../env";
 
 const CPD_TABLE = "cpd_entries";
 const CPD_LIST_COLUMNS = "id, timestamp, question, answer, reflection, tags, duration";
@@ -123,37 +122,38 @@ export async function addCPD(
   } = await getSupabase().auth.getSession();
   const user = session?.user;
 
-  if (!user) {
+  if (!user || !session.access_token) {
     return {
       data: null,
       error: { message: "User not authenticated. Please sign in again." },
     };
   }
 
-  await getAllowance().catch(() => null);
-  const isAllowed = options?.exemptFromFreeLimit
-    ? true
-    : await checkAndTrackUsage(user.id, CPD_USAGE_FEATURE, FREE_CPD_LIMIT, "monthly");
-  if (!isAllowed) {
-    void trackFunnelEvent({ event: "limit_reached", surface: "cpd", feature: "cpd", source: "cpd", channel: "app" });
+  const { apiUrl } = getPublicEnv();
+  const response = await fetch(`${apiUrl.replace(/\/$/, "")}${API_PATHS.cpd}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.access_token}`,
+      "x-umbil-channel": "app",
+    },
+    body: JSON.stringify({
+      timestamp: entry.timestamp || new Date().toISOString(),
+      question: entry.question,
+      answer: entry.answer,
+      reflection: entry.reflection || null,
+      tags: entry.tags || [],
+      duration: entry.duration || 10,
+    }),
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (response.status === 403 || payload.error === "LIMIT_REACHED") {
     return { data: null, error: { message: "LIMIT_REACHED" } };
   }
+  if (!response.ok) {
+    return { data: null, error: { message: payload.error || "Could not save this learning log." } };
+  }
 
-  const payload = {
-    user_id: user.id,
-    timestamp: new Date().toISOString(),
-    question: entry.question,
-    answer: entry.answer,
-    reflection: entry.reflection || null,
-    tags: entry.tags || [],
-    duration: entry.duration || 10,
-  };
-
-  const { data, error } = await getSupabase()
-    .from(CPD_TABLE)
-    .insert(payload)
-    .select()
-    .single();
-
-  return { data: data as CPDEntry | null, error };
+  return { data: (payload.data as CPDEntry) ?? null, error: null };
 }

@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/engagement-report",
       "schedule": "0 7 * * 1"
+    },
+    {
+      "path": "/api/cron/publish-posts",
+      "schedule": "0 6 * * *"
     }
   ]
 }

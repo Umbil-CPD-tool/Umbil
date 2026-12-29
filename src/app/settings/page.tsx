@@ -2,9 +2,9 @@
 "use client";
 
 import { clearAll } from "@/lib/store";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "@/hooks/useTheme";
 import Link from "next/link";
 import { Shield, ArrowUpRight, Share2, CreditCard, Sparkles } from "lucide-react";
@@ -18,19 +18,27 @@ import InviteColleague from "@/components/InviteColleague";
 //   title: 'Settings',
 // }
 
-export default function SettingsPage() {
+function SettingsPageContent() {
   const [accepted, setAccepted] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [savingComms, setSavingComms] = useState(false);
   const [isPortalLoading, setIsPortalLoading] = useState(false);
+  const [showPaymentSuccess, setShowPaymentSuccess] = useState(false);
   
   const [optInUpdates, setOptInUpdates] = useState(false);
   const [optInNewsletter, setOptInNewsletter] = useState(false);
 
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isDarkMode, toggleDarkMode } = useTheme();
   
   const { isPro } = useUserEmail();
+
+  useEffect(() => {
+    if (searchParams.get("payment") === "success") {
+      setShowPaymentSuccess(true);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -96,7 +104,7 @@ export default function SettingsPage() {
   };
 
   const deleteAccount = async () => {
-      if (!confirm("Are you sure you want to permanently delete your Umbil account? This action cannot be undone and all your CPD data will be lost.")) return;
+      if (!confirm("Are you sure you want to permanently delete your Umbil account? This cancels any active subscription, cannot be undone, and all your CPD data will be lost.")) return;
       
       const confirmText = prompt("To confirm, please type 'DELETE' below:");
       if (confirmText !== "DELETE") {
@@ -145,6 +153,33 @@ export default function SettingsPage() {
       <div className="container">
         <h2>Settings</h2>
 
+        {showPaymentSuccess && (
+          <div
+            className="card"
+            role="status"
+            style={{ marginTop: 24, borderColor: "var(--umbil-brand-teal)", backgroundColor: "var(--umbil-surface)" }}
+          >
+            <div className="card__body" style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "flex-start" }}>
+              <div>
+                <h3 style={{ marginBottom: 8 }}>Welcome to Pro</h3>
+                <p className="section-description" style={{ marginBottom: 0 }}>
+                  Your payment went through. Pro features are now available on this account.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn--outline"
+                onClick={() => {
+                  setShowPaymentSuccess(false);
+                  router.replace("/settings", { scroll: false });
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="card" style={{ marginTop: 24 }}>
           <div className="card__body">
             <h3 style={{marginBottom: 12}}>Appearance</h3>
@@ -169,7 +204,7 @@ export default function SettingsPage() {
                     Subscription & Billing
                 </h3>
                 <p className="section-description" style={{marginBottom: 16}}>
-                    {isPro ? "You are currently on Umbil Pro. Manage your payment methods, download invoices, or cancel your plan here." : "You are currently on the Free plan. Upgrade to unlock Deep Dive Q&A and unlimited features."}
+                    {isPro ? "You are currently on Umbil Pro. Manage your payment methods, download invoices, or cancel your plan here." : "You are currently on the Free plan. Upgrade to unlock unlimited questions, tools, and appraisal reports."}
                 </p>
                 {isPro ? (
                   <button 
@@ -264,16 +299,16 @@ export default function SettingsPage() {
                 Legal
             </h3>
             <div className="flex flex-col gap-2">
-                <Link href="/trust" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 transition-colors p-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-md">
-                    <span>Trust Centre</span>
-                    <ArrowUpRight size={14} className="opacity-50" />
-                </Link>
                 <Link href="/privacy" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 transition-colors p-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-md">
                     <span>Privacy Policy</span>
                     <ArrowUpRight size={14} className="opacity-50" />
                 </Link>
                 <Link href="/terms" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 transition-colors p-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-md">
                     <span>Terms of Use</span>
+                    <ArrowUpRight size={14} className="opacity-50" />
+                </Link>
+                <Link href="/trust" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 transition-colors p-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-md">
+                    <span>Trust Centre</span>
                     <ArrowUpRight size={14} className="opacity-50" />
                 </Link>
             </div>
@@ -284,7 +319,7 @@ export default function SettingsPage() {
           <div className="card__body">
             <h3 style={{marginBottom: 8, color: '#dc2626'}}>Danger Zone: Account Deletion</h3>
             <p className="section-description" style={{marginBottom: 12}}>
-                Permanently delete your Umbil user profile and all associated remote CPD/PDP data.
+                Permanently delete your Umbil user profile, cancel any active subscription, and erase associated remote CPD/PDP data.
             </p>
             <button 
                 className="btn btn--outline" 
@@ -301,5 +336,13 @@ export default function SettingsPage() {
         </div>
       </div>
     </section>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<section className="main-content"><div className="container"><h2>Settings</h2></div></section>}>
+      <SettingsPageContent />
+    </Suspense>
   );
 }

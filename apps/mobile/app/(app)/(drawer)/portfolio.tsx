@@ -33,6 +33,12 @@ import {
   type PsqSurvey,
   type TeachingFeedbackForm,
 } from "@/lib/store/appraisals";
+import {
+  createQiaProject,
+  deleteQiaProject,
+  listQiaProjects,
+} from "@/lib/store/qia";
+import { QIA_STATUS_LABELS, QIA_TEMPLATES, type QiaProject, type QiaTemplate } from "@umbil/shared";
 import { TEACHING_ACTIVITY_TYPES } from "@/lib/teachingQuestions";
 import { getCPD } from "@/lib/store/cpd";
 import { addPDP, deletePDP, getPDP } from "@/lib/store/pdp";
@@ -40,11 +46,11 @@ import { useTheme } from "@/providers/ThemeProvider";
 import { radii, spacing, type ColorPalette } from "@/theme/colors";
 import { fonts } from "@/theme/typography";
 
-type Tab = "pdp" | "psq" | "msf" | "tf";
+type Tab = "pdp" | "psq" | "msf" | "tf" | "qia";
 
 const parseTab = (value: string | string[] | undefined): Tab | null => {
   const raw = Array.isArray(value) ? value[0] : value;
-  return raw === "pdp" || raw === "psq" || raw === "msf" || raw === "tf" ? raw : null;
+  return raw === "pdp" || raw === "psq" || raw === "msf" || raw === "tf" || raw === "qia" ? raw : null;
 };
 
 const TIMELINE_OPTIONS = ["1 month", "3 months", "6 months", "12 months"] as const;
@@ -66,6 +72,11 @@ const PortfolioScreen = () => {
   const [psq, setPsq] = useState<PsqSurvey[]>([]);
   const [msf, setMsf] = useState<MsfCycle[]>([]);
   const [teaching, setTeaching] = useState<TeachingFeedbackForm[]>([]);
+  const [qiaProjects, setQiaProjects] = useState<QiaProject[]>([]);
+  const [qiaCreateOpen, setQiaCreateOpen] = useState(false);
+  const [qiaTemplate, setQiaTemplate] = useState<QiaTemplate>(QIA_TEMPLATES[0]);
+  const [qiaProblem, setQiaProblem] = useState("");
+  const [qiaAim, setQiaAim] = useState("");
   const [cpdTags, setCpdTags] = useState<string[]>([]);
 
   const [title, setTitle] = useState("");
@@ -82,17 +93,19 @@ const PortfolioScreen = () => {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [g, p, m, t, cpd] = await Promise.all([
+    const [g, p, m, t, q, cpd] = await Promise.all([
       getPDP(),
       listPsqSurveys(),
       listMsfCycles(),
       listTeachingFeedbackForms(),
+      listQiaProjects(),
       getCPD(),
     ]);
     setGoals(g);
     setPsq(p);
     setMsf(m);
     setTeaching(t);
+    setQiaProjects(q);
 
     const tagCounts = cpd
       .flatMap((entry) => entry.tags || [])
@@ -137,7 +150,9 @@ const PortfolioScreen = () => {
         ? "Manage your patient (PSQ) feedback cycles for revalidation."
         : tab === "msf"
           ? "Gather anonymous feedback from colleagues (MSF) for your appraisal."
-          : "Collect anonymous teaching feedback from learners for your appraisal.";
+          : tab === "qia"
+            ? "Plan, run, and export a two-cycle Quality Improvement Activity for appraisal."
+            : "Collect anonymous teaching feedback from learners for your appraisal.";
 
   const openCreate = (kind: "psq" | "msf" | "tf") => {
     setCreateKind(kind);
@@ -153,6 +168,39 @@ const PortfolioScreen = () => {
       setActivityType("Lecture");
     }
     setCreateOpen(true);
+  };
+
+  const startQia = async () => {
+    if (qiaTemplate.key === "custom" && !qiaProblem.trim()) {
+      Alert.alert("Describe the problem", "Write one or two sentences about the local problem first.");
+      return;
+    }
+    setCreating(true);
+    const { data, error } = await createQiaProject({
+      title: qiaTemplate.key === "custom" ? "Custom QIA" : qiaTemplate.title,
+      template_key: qiaTemplate.key,
+      role_label: qiaTemplate.roleLabel || null,
+      problem: qiaTemplate.key === "custom" ? qiaProblem : qiaTemplate.problem,
+      smart_aim: qiaTemplate.key === "custom" ? qiaAim : qiaTemplate.smartAim,
+      metric_config: qiaTemplate.metricConfig,
+      target_sample_size: qiaTemplate.targetSampleSize,
+      intervention_details:
+        qiaTemplate.key === "custom"
+          ? { changeIntroduced: "", implementedOn: "", peopleAndResources: "", earlyBarriers: "" }
+          : {
+              changeIntroduced: qiaTemplate.suggestedIntervention,
+              implementedOn: "",
+              peopleAndResources: "",
+              earlyBarriers: "",
+            },
+    });
+    setCreating(false);
+    if (error || !data) {
+      Alert.alert("Could not start this QIA", error?.message || "Please try again.");
+      return;
+    }
+    setQiaCreateOpen(false);
+    router.push({ pathname: "/(app)/qia/[id]", params: { id: data.id } });
   };
 
   const saveGoal = async () => {
@@ -384,11 +432,11 @@ const PortfolioScreen = () => {
         {tab !== "pdp" ? (
           <Pressable
             style={styles.hubNewBtn}
-            onPress={() => openCreate(tab)}
+            onPress={() => (tab === "qia" ? setQiaCreateOpen(true) : openCreate(tab))}
           >
             <Ionicons name="add" size={20} color="#fff" />
             <Text style={styles.hubNewBtnText}>
-              New {tab === "psq" ? "PSQ Cycle" : tab === "msf" ? "MSF Cycle" : "Teaching Feedback"}
+              New {tab === "psq" ? "PSQ Cycle" : tab === "msf" ? "MSF Cycle" : tab === "qia" ? "QIA" : "Teaching Feedback"}
             </Text>
           </Pressable>
         ) : null}
@@ -461,6 +509,28 @@ const PortfolioScreen = () => {
                 numberOfLines={1}
               >
                 My MSF
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setTab("qia")}
+              style={[
+                styles.segmentBtn,
+                tab === "qia" && styles.segmentBtnActive,
+              ]}
+            >
+              <Ionicons
+                name="clipboard-outline"
+                size={18}
+                color={tab === "qia" ? colors.primary : colors.textMuted}
+              />
+              <Text
+                style={[
+                  styles.segmentText,
+                  tab === "qia" && styles.segmentTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                QIA
               </Text>
             </Pressable>
           </View>
@@ -750,9 +820,140 @@ const PortfolioScreen = () => {
               )}
             </>
           ) : null}
+
+          {tab === "qia" ? (
+            <>
+              <View style={styles.banner}>
+                <View style={styles.bannerCheck}>
+                  <Ionicons name="checkmark" size={18} color={colors.primary} />
+                </View>
+                <View style={styles.bannerCopy}>
+                  <Text style={styles.bannerTitle}>Quality Improvement Activity</Text>
+                  <Text style={styles.bannerBody}>
+                    Measure a local process, try one change, measure again, then export an appraisal report. No patient identifiers.
+                  </Text>
+                </View>
+              </View>
+              {qiaProjects.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <Text style={styles.emptyTitle}>No QIA projects yet</Text>
+                  <Text style={styles.emptyText}>Start with the featured Referral Writer template, or describe your own problem.</Text>
+                  <Pressable style={styles.outlineBtn} onPress={() => setQiaCreateOpen(true)}>
+                    <Text style={styles.outlineBtnText}>Start New QIA</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                qiaProjects.map((project) => (
+                  <View key={project.id} style={styles.cycleCard}>
+                    <Pressable
+                      style={styles.cycleMain}
+                      onPress={() => router.push({ pathname: "/(app)/qia/[id]", params: { id: project.id } })}
+                    >
+                      <View style={styles.cycleIcon}>
+                        <Ionicons name="clipboard-outline" size={24} color={colors.primary} />
+                      </View>
+                      <View style={styles.cycleBody}>
+                        <Text style={styles.cardTitle}>{project.title}</Text>
+                        <Text style={styles.meta}>
+                          {formatHubDate(project.created_at)} · {QIA_STATUS_LABELS[project.status]}
+                        </Text>
+                      </View>
+                    </Pressable>
+                    <View style={styles.cycleActions}>
+                      <Pressable
+                        style={styles.reportBtn}
+                        onPress={() => router.push({ pathname: "/(app)/qia/[id]", params: { id: project.id } })}
+                      >
+                        <Text style={styles.reportBtnText}>Continue</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => {
+                          Alert.alert("Delete this QIA?", "This will delete the project and all logged cases.", [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "Delete",
+                              style: "destructive",
+                              onPress: () => {
+                                void deleteQiaProject(project.id).then(load);
+                              },
+                            },
+                          ]);
+                        }}
+                        style={styles.trashBtn}
+                      >
+                        <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
+                      </Pressable>
+                    </View>
+                  </View>
+                ))
+              )}
+            </>
+          ) : null}
         </ScrollView>
         </KeyboardAvoidingView>
       )}
+
+      <Modal
+        visible={qiaCreateOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setQiaCreateOpen(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setQiaCreateOpen(false)}>
+          <Pressable style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Start New QIA</Text>
+            <Text style={styles.meta}>
+              A QIA measures something now, tries one change, then measures again for appraisal.
+            </Text>
+            {QIA_TEMPLATES.map((template) => (
+              <Pressable
+                key={template.key}
+                onPress={() => setQiaTemplate(template)}
+                style={[styles.chip, qiaTemplate.key === template.key && styles.chipActive, { marginTop: 8 }]}
+              >
+                <Text style={[styles.chipText, qiaTemplate.key === template.key && styles.chipTextActive]}>
+                  {template.featured ? "Featured · " : ""}
+                  {template.title}
+                </Text>
+              </Pressable>
+            ))}
+            {qiaTemplate.key === "custom" ? (
+              <>
+                <Text style={styles.label}>Describe the problem in 1–2 sentences</Text>
+                <TextInput
+                  style={styles.input}
+                  value={qiaProblem}
+                  onChangeText={setQiaProblem}
+                  placeholder="e.g. Referral letters take too long"
+                  placeholderTextColor={colors.textMuted}
+                />
+                <Text style={styles.label}>SMART aim (optional, editable later)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={qiaAim}
+                  onChangeText={setQiaAim}
+                  placeholder="What will you measure, by how much, and by when?"
+                  placeholderTextColor={colors.textMuted}
+                />
+              </>
+            ) : (
+              <Text style={[styles.meta, { marginTop: 8 }]}>{qiaTemplate.summary}</Text>
+            )}
+            <View style={styles.modalActions}>
+              <Pressable style={styles.modalCancel} onPress={() => setQiaCreateOpen(false)}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.primaryBtn, creating && styles.disabled]}
+                onPress={() => void startQia()}
+                disabled={creating}
+              >
+                <Text style={styles.primaryBtnText}>{creating ? "Creating…" : "Create QIA"}</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal
         visible={createOpen}
@@ -842,6 +1043,9 @@ const PortfolioScreen = () => {
               </Text>
               <Text style={styles.hint}>50</Text>
             </View>
+            <Text style={styles.hint}>
+              Free to collect responses • Pro unlocks full appraisal pack & PDF
+            </Text>
             </>
             )}
 

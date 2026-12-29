@@ -26,6 +26,7 @@ If the details meet a listed contraindication, say contraindicated. Do not softe
 Two GI-bleed risks together (NSAID, SSRI, anticoagulant, antiplatelet, oral steroid) → flag bleed risk and gastroprotection.
 Do not write "BNF says" or "NICE recommends" unless restating a standard licensed fact. Prefer "check BNF/SmPC".
 "There is not enough evidence to recommend this" is a complete answer. No confident comparison tables for unestablished comparisons.
+This is clinical reference for the clinician to review. Do not present the answer as a prescribing decision or as an instruction to start, stop, or change a medicine.
 `.trim();
 
 const SIMPLE_LOOKUP_RE =

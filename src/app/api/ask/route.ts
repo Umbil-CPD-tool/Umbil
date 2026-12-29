@@ -19,6 +19,8 @@ import { isHardClinicalQuestion, isPrescribingQuestion, isSimpleClinicalLookup, 
 import { classifyAskIntent } from "@/lib/askIntentLlm";
 import { recordConversionEvent } from "@/lib/analytics/recordConversionEvent";
 import { channelFromHeader } from "@/lib/analytics/conversionFunnel";
+import { enforceClinicalToolQuota } from "@/lib/usage/toolQuota";
+import { shouldChargeAskToolGeneration } from "@/lib/usage/askToolCharge";
 import { ensureStudentPro } from "@/lib/studentPro";
 import {
   expireComplimentaryIfNeeded,
@@ -344,6 +346,16 @@ export async function POST(req: NextRequest) {
     const toolMode = isToolIntent(intent);
     const captureMode = intent === "capture_learning";
     const recentMessages: ClientMessage[] = safeMessages.slice(-MAX_HISTORY_MESSAGES);
+
+    if (shouldChargeAskToolGeneration(toolMode, revisingDraft)) {
+      const quota = await enforceClinicalToolQuota(userId, req, "ask");
+      if (!quota.allowed) {
+        return NextResponse.json(
+          { error: quota.error, feature: quota.feature },
+          { status: quota.status, headers: CORS_HEADERS }
+        );
+      }
+    }
 
     // Signed-in questions are not capped. Tools and learning logs still are.
     // Persistence has to outlive the response stream. Vercel can freeze the invocation the

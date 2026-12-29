@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { supabaseService } from "@/lib/supabaseService";
 import { sendProWelcomeEmail } from "@/lib/email/proWelcome";
+import { sendTeamPurchaseAlert } from "@/lib/email/teamPurchaseAlert";
 import { recordConversionEvent } from "@/lib/analytics/recordConversionEvent";
 import {
   cancelledDuringTrial,
   classifyBillingEvent,
   monthlyRecurringPence,
 } from "@/lib/analytics/conversionFunnel";
+import { subscriptionPeriodEndIso } from "@/lib/stripe/subscriptionPeriodEnd";
 
 // Initialize Stripe with a fallback for build-time safety
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_dummy_build_key", {
@@ -120,6 +122,24 @@ export async function POST(req: NextRequest) {
             console.error("Pro welcome email skipped: no recipient email for user", userId);
           }
 
+          if (planType === "team_monthly" || planType === "team_annual") {
+            try {
+              await sendTeamPurchaseAlert({
+                planType,
+                buyerEmail: to,
+                buyerName: profile?.full_name,
+                userId,
+                checkoutSessionId: session.id,
+                customerId,
+              });
+            } catch (alertError) {
+              console.error(
+                "Team purchase alert failed:",
+                alertError instanceof Error ? alertError.message : alertError
+              );
+            }
+          }
+
           const subscriptionId =
             typeof session.subscription === "string" ? session.subscription : session.subscription?.id ?? null;
           if (subscriptionId) {
@@ -159,10 +179,11 @@ export async function POST(req: NextRequest) {
 
         if (profile) {
           const entitled = status === "active" || status === "trialing";
+          const periodEnd = subscriptionPeriodEndIso(subscription);
           await supabaseService.from('profiles').update({
             subscription_status: status,
             is_pro: entitled,
-            current_period_end: new Date((subscription as any).current_period_end * 1000).toISOString(),
+            ...(periodEnd ? { current_period_end: periodEnd } : {}),
           }).eq('id', profile.id);
 
           const previousStatus =

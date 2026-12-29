@@ -9,6 +9,7 @@ export const WEB_PATHS = {
   captureLearning: "/capture-learning",
   pdp: "/pdp",
   psq: "/psq",
+  qia: "/qia",
   psqAppraisals: "/psq-appraisals",
   msfAppraisals: "/msf-appraisals",
   profile: "/profile",
@@ -25,6 +26,7 @@ export const API_PATHS = {
   generateReflection: "/api/generate-reflection",
   userStats: "/api/user/stats",
   usageAllowance: "/api/usage/allowance",
+  cpd: "/api/cpd",
   weeklySummary: "/api/user/weekly-summary",
   stripeCheckout: "/api/stripe/checkout",
   stripePortal: "/api/stripe/portal",
@@ -36,6 +38,8 @@ export const API_PATHS = {
   acq: "/api/acq",
   acqClaim: "/api/acq/claim",
   funnel: "/api/analytics/funnel",
+  qiaCoach: "/api/qia/coach",
+  qiaConsent: "/api/qia/consent",
 } as const;
 
 export const APP_SCHEME = "umbil";

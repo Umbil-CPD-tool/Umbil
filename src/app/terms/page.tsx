@@ -37,10 +37,10 @@ export default function TermsPage() {
               <h2 className="text-xl font-semibold mb-3 text-teal-600">2. Eligibility & Intended Users</h2>
               <ul className="list-disc pl-5 space-y-2 text-sm">
                 <li>
-                  <strong>Qualified Professionals:</strong> The Service is intended solely for use by qualified healthcare professionals. By using Umbil, you confirm that you hold appropriate professional qualifications and registrations relevant to your role and that you are acting within your professional scope of practice.
+                  <strong>Intended users:</strong> Umbil is intended for healthcare professionals, trainees, and medical students who practise or train in the United Kingdom, including international medical graduates working in UK healthcare. By using Umbil, you confirm that you are acting within your professional or training scope.
                 </li>
                 <li>
-                  <strong>UK Focus:</strong> The Service is designed for use within the United Kingdom. We make no representations that the Service is appropriate or available for use outside the UK.
+                  <strong>UK Focus:</strong> Umbil is designed for UK clinical practice. We make no representation that it is appropriate for use outside the UK.
                 </li>
               </ul>
             </section>

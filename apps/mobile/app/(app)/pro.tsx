@@ -1,9 +1,10 @@
 import { Feather, FontAwesome5, Ionicons } from "@expo/vector-icons";
-import { Stack } from "expo-router";
-import { useEffect, useState } from "react";
+import { Stack, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -72,19 +73,43 @@ const ProScreen = () => {
 
   const [checkingStatus, setCheckingStatus] = useState(true);
   const [isPro, setIsPro] = useState(false);
+  const checkedRef = useRef(false);
+  const isProRef = useRef(false);
   const [annual, setAnnual] = useState(false);
   const [checkingOutTier, setCheckingOutTier] = useState<PlanTier | null>(null);
 
   const [stats, setStats] = useState({ questions: 0, tools: 0, captures: 0 });
   const [statsLoading, setStatsLoading] = useState(true);
 
-  useEffect(() => {
+  const refreshPlan = useCallback(() => {
     void getMyProfile()
-      .then((p) => {
-        setIsPro(!!p?.is_pro || p?.subscription_status === "active");
+      .then((profile) => {
+        const next = !!profile?.is_pro || profile?.subscription_status === "active";
+        if (checkedRef.current && !isProRef.current && next) {
+          Alert.alert(
+            "Welcome to Pro",
+            "Your Umbil Pro plan is active. Unlimited questions, tools, and appraisal reports are now unlocked."
+          );
+        }
+        checkedRef.current = true;
+        isProRef.current = next;
+        setIsPro(next);
       })
       .finally(() => setCheckingStatus(false));
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshPlan();
+    }, [refreshPlan])
+  );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refreshPlan();
+    });
+    return () => subscription.remove();
+  }, [refreshPlan]);
 
   useEffect(() => {
     if (!isPro) return;

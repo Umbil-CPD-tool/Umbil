@@ -14,12 +14,8 @@ import {
 import { PATIENT_TEMPLATES } from "@/lib/patient-templates";
 import { SAFETY_NETTING_TEMPLATES } from "@/lib/safety-netting-templates";
 import { buildTriageTemplateInjection } from "@/lib/digital-triage";
-import { checkAndTrackUsage } from "@/lib/store";
-import { recordConversionEvent } from "@/lib/analytics/recordConversionEvent";
-import { channelFromHeader } from "@/lib/analytics/conversionFunnel";
-import { ensureStudentPro } from "@/lib/studentPro";
-import { settleAccess } from "@/lib/billing/complimentary";
-import { FREE_TOOL_LIMIT, TOOL_USAGE_FEATURE, redactClinicalIdentifiers } from "@umbil/shared";
+import { enforceClinicalToolQuota } from "@/lib/usage/toolQuota";
+import { redactClinicalIdentifiers } from "@umbil/shared";
 import { supabase } from "@/lib/supabase";
 import { supabaseService } from "@/lib/supabaseService"; 
 import type { ToolId, ReferralMode } from "@/lib/tools/types";
@@ -126,18 +122,12 @@ export async function POST(req: NextRequest) {
       }>,
     ]);
 
-    if (!userId) {
-       await recordConversionEvent({
-         userId: null,
-         eventType: "limit_reached",
-         surface: "tool",
-         feature: "tools",
-         source: "tools",
-         channel: channelFromHeader(req.headers.get("x-umbil-channel")),
-         limit: 0,
-         period: "monthly",
-       });
-       return NextResponse.json({ error: "LIMIT_REACHED" }, { status: 403, headers: CORS_HEADERS });
+    const quota = await enforceClinicalToolQuota(userId, req, "tools");
+    if (!quota.allowed || !userId) {
+       return NextResponse.json(
+         { error: "LIMIT_REACHED", feature: "clinical tools" },
+         { status: 403, headers: CORS_HEADERS }
+       );
     }
 
     const { toolType, input: rawInput, signerName, signerRole, referralMode, targetLanguage } = body;
@@ -149,31 +139,7 @@ export async function POST(req: NextRequest) {
 
     const input = redactClinicalIdentifiers(rawInput);
 
-    const [settled, memoryProfile] = await Promise.all([
-      settleAccess(userId),
-      supabaseService.from("profiles").select("custom_instructions").eq("id", userId).maybeSingle(),
-    ]);
-    const access = {
-      is_pro: await ensureStudentPro(userId, settled.email, settled.is_pro),
-      subscription_status: settled.subscription_status,
-    };
-
-    if (!access.is_pro) {
-      const isAllowed = await checkAndTrackUsage(userId, TOOL_USAGE_FEATURE, FREE_TOOL_LIMIT, "monthly", supabaseService, access);
-      if (!isAllowed) {
-         await recordConversionEvent({
-           userId,
-           eventType: "limit_reached",
-           surface: "tool",
-           feature: "tools",
-           source: "tools",
-           channel: channelFromHeader(req.headers.get("x-umbil-channel")),
-           limit: FREE_TOOL_LIMIT,
-           period: "monthly",
-         });
-         return NextResponse.json({ error: "LIMIT_REACHED" }, { status: 403, headers: CORS_HEADERS });
-      }
-    }
+    const memoryProfile = await supabaseService.from("profiles").select("custom_instructions").eq("id", userId).maybeSingle();
 
     const referralModel = toolType === "referral" ? resolveReferralModel() : null;
 

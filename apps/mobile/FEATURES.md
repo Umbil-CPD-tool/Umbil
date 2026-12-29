@@ -95,9 +95,9 @@ These are human / console tasks — they are not solved by this repo and must no
 1. Apple Developer Program + Google Play Console accounts (and org identity docs).
 2. `eas login` then `eas init` in `apps/mobile` so EAS writes a real `extra.eas.projectId` into `app.json` (do not paste a fake UUID).
 3. Store screenshots and listing copy (iPhone, Android phone; tablet optional).
-4. Privacy policy URL in both consoles: `https://umbil.ai/privacy`.
+4. Privacy policy URL in both consoles: `https://umbil.co.uk/privacy`.
 5. Play Console Data safety form (account data, health-adjacent clinical notes stored for the signed-in user, no advertising SDK).
 6. App Store Connect export compliance: confirm the encryption question. This app uses standard HTTPS plus OS keychain (`expo-secure-store`) and typical local AES for session storage — generally treated as exempt, but a human must confirm in App Store Connect. `ITSAppUsesNonExemptEncryption` is set `false` in `app.json` to match that intent.
-7. Production env on EAS (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_URL=https://umbil.ai`) via secrets / dashboard — never commit `.env`.
-8. Apple App Site Association (AASA) and Android Digital Asset Links if relying on `umbil.ai` universal / app links for `/auth`.
+7. Production env on EAS (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_URL=https://umbil.co.uk`) via secrets / dashboard — never commit `.env`.
+8. Apple App Site Association (AASA) and Android Digital Asset Links if relying on `umbil.co.uk` universal / app links for `/auth`.
 9. No push notifications in v1 — do not declare FCM/APNs in store forms until that ships.

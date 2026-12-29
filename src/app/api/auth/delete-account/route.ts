@@ -1,8 +1,30 @@
 // src/app/auth/delete-account/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import Stripe from "stripe";
 import { supabaseService } from "@/lib/supabaseService";
 import { supabase } from "@/lib/supabase";
 import { CORS_HEADERS, corsPreflight } from "@/lib/cors";
+import { cancelCustomerSubscriptions } from "@/lib/stripe/cancelCustomerSubscriptions";
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_dummy_build_key", {
+  apiVersion: "2026-03-25.dahlia" as any,
+});
+
+const resolveStripeCustomerId = async (userId: string, email?: string | null): Promise<string | null> => {
+  const { data: profile } = await supabaseService
+    .from("profiles")
+    .select("stripe_customer_id")
+    .eq("id", userId)
+    .maybeSingle();
+
+  const storedId = profile?.stripe_customer_id?.trim() || null;
+  if (storedId) return storedId;
+
+  if (!email || !process.env.STRIPE_SECRET_KEY) return null;
+
+  const matches = await stripe.customers.list({ email, limit: 1 });
+  return matches.data[0]?.id ?? null;
+};
 
 export const OPTIONS = corsPreflight;
 
@@ -21,6 +43,16 @@ export async function DELETE(req: NextRequest) {
 
   try {
     const userId = user.id;
+
+    // Cancel billing before wiping the profile, otherwise the Stripe customer id is lost
+    // and a deleted Pro account can keep charging.
+    const customerId = await resolveStripeCustomerId(userId, user.email);
+    if (customerId) {
+      if (!process.env.STRIPE_SECRET_KEY) {
+        throw new Error("Unable to cancel subscription");
+      }
+      await cancelCustomerSubscriptions(stripe, customerId);
+    }
 
     const [cyclesResult, surveysResult, teachingResult] = await Promise.allSettled([
       supabaseService.from('msf_cycles').select('id').eq('user_id', userId),
