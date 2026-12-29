@@ -1,0 +1,837 @@
+import {
+  QIA_METRIC_LABELS,
+  QIA_METRIC_TYPES,
+  QIA_STATUS_LABELS,
+  QIA_STEP_GUIDES,
+  buildQiaReport,
+  canExportQiaReport,
+  canUseQiaAi,
+  compareCycles,
+  deriveQiaStatus,
+  formatPercent,
+  formatStat,
+  formatStopwatch,
+  isUmbilImpactTemplate,
+  qiaReportToHtml,
+  runningMean,
+  secondsToMinutes,
+  valuesForCycle,
+  type QiaCycle,
+  type QiaEntry,
+  type QiaMetricType,
+  type QiaProject,
+  type QiaReflection,
+} from "@umbil/shared";
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+
+import { useCenteredContentStyle } from "@/components/ScreenSafe";
+import { callQiaCoach, setQiaConsent } from "@/lib/qiaApi";
+import { getMyProfile } from "@/lib/profile";
+import { addCPD } from "@/lib/store/cpd";
+import {
+  deleteQiaEntry,
+  getQiaProject,
+  saveQiaEntry,
+  updateQiaProject,
+} from "@/lib/store/qia";
+import { showProLimitAlert } from "@/lib/proLimitAlert";
+import { useTheme } from "@/providers/ThemeProvider";
+import { radii, spacing, type ColorPalette } from "@/theme/colors";
+import { fonts } from "@/theme/typography";
+
+const STEPS = [
+  "Plan",
+  "Baseline",
+  "Change",
+  "Re-measure",
+  "Results",
+  "Reflect",
+  "Export",
+];
+
+const QiaWorkspaceScreen = () => {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const contentStyle = useCenteredContentStyle();
+
+  const [loading, setLoading] = useState(true);
+  const [project, setProject] = useState<QiaProject | null>(null);
+  const [entries, setEntries] = useState<QiaEntry[]>([]);
+  const [step, setStep] = useState(1);
+  const [isPro, setIsPro] = useState(false);
+  const [clinicianName, setClinicianName] = useState("Clinician");
+  const [coachText, setCoachText] = useState("");
+  const [summaryText, setSummaryText] = useState("");
+  const [questions, setQuestions] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    const result = await getQiaProject(id);
+    if (!result.project) {
+      router.replace("/(app)/(drawer)/portfolio?tab=qia");
+      return;
+    }
+    setProject(result.project);
+    setEntries(result.entries);
+    setStep(result.project.current_step || 1);
+    const profile = await getMyProfile();
+    setIsPro(!!profile?.is_pro || profile?.subscription_status === "active");
+    if (profile?.full_name) setClinicianName(profile.full_name);
+    setLoading(false);
+  }, [id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const comparison = useMemo(
+    () => (project ? compareCycles(entries, project.metric_config) : null),
+    [entries, project]
+  );
+
+  const persist = async (patch: Partial<QiaProject> = {}, nextStep = step) => {
+    if (!project) return;
+    const merged = { ...project, ...patch };
+    const status = deriveQiaStatus({
+      entries,
+      intervention: merged.intervention_details,
+      reflection: merged.reflection,
+      markedComplete: merged.status === "completed",
+    });
+    const { error } = await updateQiaProject(project.id, {
+      title: merged.title,
+      role_label: merged.role_label,
+      problem: merged.problem,
+      smart_aim: merged.smart_aim,
+      metric_config: merged.metric_config,
+      target_sample_size: merged.target_sample_size,
+      intervention_details: merged.intervention_details,
+      reflection: merged.reflection,
+      current_step: nextStep,
+      status,
+    });
+    if (error) {
+      Alert.alert("Could not save progress.");
+      return;
+    }
+    setProject({ ...merged, status, current_step: nextStep });
+    setStep(nextStep);
+  };
+
+  if (loading || !project || !comparison) {
+    return (
+      <View style={styles.center}>
+        <Stack.Screen options={{ title: "QIA" }} />
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.flex}>
+      <Stack.Screen options={{ title: project.title }} />
+      <ScrollView contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
+        <Text style={styles.status}>
+          {QIA_STATUS_LABELS[project.status]} · Step {step} of 7
+        </Text>
+        <View style={styles.guide}>
+          <Text style={styles.guideTitle}>{QIA_STEP_GUIDES[step - 1]?.title}</Text>
+          <Text style={styles.guideBody}>{QIA_STEP_GUIDES[step - 1]?.body}</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stepRow}>
+          {STEPS.map((label, index) => (
+            <Pressable
+              key={label}
+              onPress={() => void persist({}, index + 1)}
+              style={[styles.stepChip, step === index + 1 && styles.stepChipActive]}
+            >
+              <Text style={[styles.stepChipText, step === index + 1 && styles.stepChipTextActive]}>
+                {index + 1}. {label}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+
+        {step === 1 && (
+          <View style={styles.card}>
+            <Text style={styles.label}>Title</Text>
+            <TextInput style={styles.input} value={project.title} onChangeText={(title) => setProject({ ...project, title })} />
+            <Text style={styles.label}>Clinical setting / role</Text>
+            <TextInput
+              style={styles.input}
+              value={project.role_label ?? ""}
+              placeholder="GP, Registrar, Hospital Doctor"
+              placeholderTextColor={colors.textMuted}
+              onChangeText={(role_label) => setProject({ ...project, role_label })}
+            />
+            <Text style={styles.label}>Problem description</Text>
+            <TextInput
+              style={[styles.input, styles.multiline]}
+              multiline
+              value={project.problem ?? ""}
+              onChangeText={(problem) => setProject({ ...project, problem })}
+            />
+            <Text style={styles.label}>SMART aim</Text>
+            <TextInput
+              style={[styles.input, styles.multiline]}
+              multiline
+              value={project.smart_aim ?? ""}
+              onChangeText={(smart_aim) => setProject({ ...project, smart_aim })}
+            />
+            <Text style={styles.label}>Target metric type</Text>
+            {QIA_METRIC_TYPES.map((type) => (
+              <Pressable
+                key={type}
+                onPress={() =>
+                  setProject({
+                    ...project,
+                    metric_config: {
+                      ...project.metric_config,
+                      type,
+                      unit: type === "duration" ? "minutes" : type === "compliance" ? "%" : type === "score" ? "score" : "count",
+                      lowerIsBetter: type === "duration",
+                    },
+                  })
+                }
+                style={[styles.choice, project.metric_config.type === type && styles.choiceActive]}
+              >
+                <Text style={styles.body}>{QIA_METRIC_LABELS[type as QiaMetricType]}</Text>
+              </Pressable>
+            ))}
+            <Text style={styles.label}>Target sample size per cycle</Text>
+            <TextInput
+              style={styles.input}
+              keyboardType="number-pad"
+              value={String(project.target_sample_size)}
+              onChangeText={(value) => setProject({ ...project, target_sample_size: Number(value) || 1 })}
+            />
+            <Pressable
+              style={styles.outlineBtn}
+              onPress={async () => {
+                if (!canUseQiaAi(isPro)) {
+                  showProLimitAlert("AI QIA coaching is included with Umbil Pro.");
+                  return;
+                }
+                setBusy(true);
+                try {
+                  const json = await callQiaCoach({
+                    mode: "refine_aim",
+                    projectId: project.id,
+                    title: project.title,
+                    smartAim: project.smart_aim,
+                    metricType: project.metric_config.type,
+                  });
+                  setCoachText(String(json.critique || ""));
+                } catch (error) {
+                  Alert.alert(error instanceof Error ? error.message : "AI helper unavailable.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <Text style={styles.outlineBtnText}>{busy ? "Checking…" : "AI QIA Coach: Refine Aim & Measures"}</Text>
+            </Pressable>
+            {coachText ? <Text style={styles.body}>{coachText}</Text> : null}
+            <Pressable style={styles.primaryBtn} onPress={() => void persist({}, 2)}>
+              <Text style={styles.primaryBtnText}>Save and continue</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {step === 2 && (
+          <EntryStep
+            cycle="baseline"
+            project={project}
+            entries={entries}
+            colors={colors}
+            styles={styles}
+            onChanged={load}
+            onContinue={() => void persist({}, 3)}
+          />
+        )}
+
+        {step === 3 && (
+          <View style={styles.card}>
+            {project.template_key === "referral_writer" ? (
+              <Pressable
+                style={styles.outlineBtn}
+                onPress={() => router.push({ pathname: "/(app)/tools", params: { tool: "referral" } })}
+              >
+                <Text style={styles.outlineBtnText}>Open Referral Writer</Text>
+              </Pressable>
+            ) : null}
+            <Text style={styles.label}>What change did you introduce?</Text>
+            <TextInput
+              style={[styles.input, styles.multiline]}
+              multiline
+              value={project.intervention_details.changeIntroduced}
+              onChangeText={(changeIntroduced) =>
+                setProject({
+                  ...project,
+                  intervention_details: { ...project.intervention_details, changeIntroduced },
+                })
+              }
+            />
+            <Text style={styles.label}>Date implemented (YYYY-MM-DD)</Text>
+            <TextInput
+              style={styles.input}
+              value={project.intervention_details.implementedOn}
+              onChangeText={(implementedOn) =>
+                setProject({
+                  ...project,
+                  intervention_details: { ...project.intervention_details, implementedOn },
+                })
+              }
+            />
+            <Text style={styles.label}>Who was involved / resources used</Text>
+            <TextInput
+              style={[styles.input, styles.multiline]}
+              multiline
+              value={project.intervention_details.peopleAndResources}
+              onChangeText={(peopleAndResources) =>
+                setProject({
+                  ...project,
+                  intervention_details: { ...project.intervention_details, peopleAndResources },
+                })
+              }
+            />
+            <Text style={styles.label}>Any early barriers noticed</Text>
+            <TextInput
+              style={[styles.input, styles.multiline]}
+              multiline
+              value={project.intervention_details.earlyBarriers}
+              onChangeText={(earlyBarriers) =>
+                setProject({
+                  ...project,
+                  intervention_details: { ...project.intervention_details, earlyBarriers },
+                })
+              }
+            />
+            <Pressable style={styles.primaryBtn} onPress={() => void persist({}, 4)}>
+              <Text style={styles.primaryBtnText}>Save and continue</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {step === 4 && (
+          <View>
+            {entries.some((entry) => entry.cycle === "post") ? (
+              <View style={styles.guide}>
+                <Text style={styles.body}>
+                  Cycle 2 running average: {formatStat(runningMean(valuesForCycle(entries, "post")))} {project.metric_config.unit}
+                  {" · "}
+                  Cycle 1 baseline average: {formatStat(runningMean(valuesForCycle(entries, "baseline")))} {project.metric_config.unit}
+                </Text>
+              </View>
+            ) : null}
+            <EntryStep
+              cycle="post"
+              project={project}
+              entries={entries}
+              colors={colors}
+              styles={styles}
+              onChanged={load}
+              onContinue={() => void persist({}, 5)}
+            />
+          </View>
+        )}
+
+        {step === 5 && (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Cycle 1 vs Cycle 2</Text>
+            <Text style={styles.body}>n: {comparison.baseline.n} → {comparison.post.n}</Text>
+            <Text style={styles.body}>Mean: {formatStat(comparison.baseline.mean)} → {formatStat(comparison.post.mean)}</Text>
+            <Text style={styles.body}>Median: {formatStat(comparison.baseline.median)} → {formatStat(comparison.post.median)}</Text>
+            <Text style={styles.body}>Min: {formatStat(comparison.baseline.min)} → {formatStat(comparison.post.min)}</Text>
+            <Text style={styles.body}>Max: {formatStat(comparison.baseline.max)} → {formatStat(comparison.post.max)}</Text>
+            <Text style={styles.body}>
+              Absolute change {formatStat(comparison.absoluteChange)} {project.metric_config.unit}. Percentage change {formatPercent(comparison.percentChange)}.
+            </Text>
+            <Text style={styles.meta}>{comparison.sampleNote}</Text>
+            <Bar label="Cycle 1" value={comparison.baseline.mean} max={Math.max(comparison.baseline.mean ?? 0, comparison.post.mean ?? 0, 0.01)} colors={colors} />
+            <Bar label="Cycle 2" value={comparison.post.mean} max={Math.max(comparison.baseline.mean ?? 0, comparison.post.mean ?? 0, 0.01)} colors={colors} />
+            <Pressable
+              style={styles.outlineBtn}
+              onPress={async () => {
+                if (!canUseQiaAi(isPro)) {
+                  showProLimitAlert("AI QIA coaching is included with Umbil Pro.");
+                  return;
+                }
+                try {
+                  const json = await callQiaCoach({ mode: "data_summary", projectId: project.id });
+                  setSummaryText(String(json.summary || ""));
+                } catch (error) {
+                  Alert.alert(error instanceof Error ? error.message : "AI helper unavailable.");
+                }
+              }}
+            >
+              <Text style={styles.outlineBtnText}>AI Data Summary</Text>
+            </Pressable>
+            {summaryText ? <Text style={styles.body}>{summaryText}</Text> : null}
+            <Pressable style={styles.primaryBtn} onPress={() => void persist({}, 6)}>
+              <Text style={styles.primaryBtnText}>Continue to reflection</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {step === 6 && (
+          <View style={styles.card}>
+            <Pressable
+              style={styles.outlineBtn}
+              onPress={async () => {
+                if (!canUseQiaAi(isPro)) {
+                  showProLimitAlert("AI QIA coaching is included with Umbil Pro.");
+                  return;
+                }
+                try {
+                  const json = await callQiaCoach({
+                    mode: "reflection_questions",
+                    projectId: project.id,
+                    smartAim: project.smart_aim,
+                  });
+                  setQuestions(Array.isArray(json.questions) ? (json.questions as string[]) : []);
+                } catch (error) {
+                  Alert.alert(error instanceof Error ? error.message : "AI helper unavailable.");
+                }
+              }}
+            >
+              <Text style={styles.outlineBtnText}>AI Reflection Coach</Text>
+            </Pressable>
+            {questions.map((question) => (
+              <Text key={question} style={styles.body}>• {question}</Text>
+            ))}
+            {(
+              [
+                ["dataShowed", "What did the data show, and did you meet your aim?"],
+                ["workedAndChallenges", "What worked well and what challenges/limitations occurred?"],
+                ["sustainAndNext", "How will you sustain this improvement or plan a further PDSA cycle?"],
+              ] as [keyof QiaReflection, string][]
+            ).map(([field, label]) => (
+              <View key={field}>
+                <Text style={styles.label}>{label}</Text>
+                <TextInput
+                  style={[styles.input, styles.multiline]}
+                  multiline
+                  value={project.reflection[field]}
+                  onChangeText={(value) =>
+                    setProject({ ...project, reflection: { ...project.reflection, [field]: value } })
+                  }
+                />
+                <Pressable
+                  onPress={async () => {
+                    if (!project.reflection[field].trim()) return;
+                    if (!canUseQiaAi(isPro)) {
+                      showProLimitAlert("AI QIA coaching is included with Umbil Pro.");
+                      return;
+                    }
+                    try {
+                      const json = await callQiaCoach({
+                        mode: "polish_wording",
+                        projectId: project.id,
+                        userText: project.reflection[field],
+                      });
+                      if (json.polished) {
+                        setProject({
+                          ...project,
+                          reflection: { ...project.reflection, [field]: String(json.polished) },
+                        });
+                      }
+                    } catch (error) {
+                      Alert.alert(error instanceof Error ? error.message : "AI helper unavailable.");
+                    }
+                  }}
+                >
+                  <Text style={styles.link}>Tighten / Polish my wording</Text>
+                </Pressable>
+              </View>
+            ))}
+            <Pressable style={styles.primaryBtn} onPress={() => void persist({}, 7)}>
+              <Text style={styles.primaryBtnText}>Save and continue</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {step === 7 && (
+          <View style={styles.card}>
+            {!canExportQiaReport(isPro) ? (
+              <Pressable style={styles.primaryBtn} onPress={() => router.push("/(app)/pro")}>
+                <Text style={styles.primaryBtnText}>Upgrade to Pro to export the PDF</Text>
+              </Pressable>
+            ) : (
+              <>
+                <Pressable
+                  style={styles.primaryBtn}
+                  onPress={async () => {
+                    try {
+                      const html = qiaReportToHtml(buildQiaReport({ project, entries, clinicianName }));
+                      const file = await Print.printToFileAsync({ html });
+                      if (await Sharing.isAvailableAsync()) {
+                        await Sharing.shareAsync(file.uri, {
+                          mimeType: "application/pdf",
+                          dialogTitle: "Share QIA report",
+                        });
+                      } else {
+                        Alert.alert("Export ready", "PDF generated but sharing is unavailable on this device.");
+                      }
+                    } catch {
+                      Alert.alert("Could not create the PDF.");
+                    }
+                  }}
+                >
+                  <Text style={styles.primaryBtnText}>Download / share PDF</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.outlineBtn}
+                  onPress={async () => {
+                    const { error } = await addCPD({
+                      timestamp: new Date().toISOString(),
+                      question: `Quality Improvement Activity - ${project.title}`,
+                      answer: project.smart_aim || project.problem || "Completed a two-cycle QIA.",
+                      reflection: [
+                        project.reflection.dataShowed,
+                        project.reflection.workedAndChallenges,
+                        project.reflection.sustainAndNext,
+                      ]
+                        .filter(Boolean)
+                        .join("\n\n"),
+                      tags: ["QIA", "PDSA", "Appraisal", "Domain 2"],
+                      duration: 30,
+                    });
+                    Alert.alert(error ? error.message : "Saved to Learning Log.");
+                  }}
+                >
+                  <Text style={styles.outlineBtnText}>Save to Learning Log</Text>
+                </Pressable>
+              </>
+            )}
+
+            {isUmbilImpactTemplate(project.template_key) ? (
+              <View style={styles.consent}>
+                <Text style={styles.sectionTitle}>Optional impact sharing</Text>
+                <Text style={styles.meta}>
+                  Opting in shares only anonymised aggregate metrics. It never shares your name, email, notes, or reflections. This is not required to export the PDF.
+                </Text>
+                <Pressable
+                  style={styles.outlineBtn}
+                  onPress={async () => {
+                    try {
+                      await setQiaConsent(project.id, !project.consent_shared);
+                      await load();
+                    } catch (error) {
+                      Alert.alert(error instanceof Error ? error.message : "Could not update consent.");
+                    }
+                  }}
+                >
+                  <Text style={styles.outlineBtnText}>
+                    {project.consent_shared ? "Revoke consent" : "Share anonymised metrics"}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+};
+
+const EntryStep = ({
+  cycle,
+  project,
+  entries,
+  styles,
+  onChanged,
+  onContinue,
+}: {
+  cycle: QiaCycle;
+  project: QiaProject;
+  entries: QiaEntry[];
+  colors: ColorPalette;
+  styles: ReturnType<typeof makeStyles>;
+  onChanged: () => Promise<void>;
+  onContinue: () => void;
+}) => {
+  const cycleEntries = entries.filter((entry) => entry.cycle === cycle);
+  const [value, setValue] = useState("");
+  const [secondary, setSecondary] = useState("");
+  const [category, setCategory] = useState("");
+  const [note, setNote] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  const [running, setRunning] = useState(false);
+  const startedAt = useRef<number | null>(null);
+  const accumulated = useRef(0);
+
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => {
+      if (startedAt.current === null) return;
+      setElapsed(accumulated.current + (Date.now() - startedAt.current) / 1000);
+    }, 200);
+    return () => clearInterval(timer);
+  }, [running]);
+
+  const logCase = async () => {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric) || numeric < 0) {
+      Alert.alert("Enter a valid measure of 0 or more.");
+      return;
+    }
+    const nextCase =
+      Math.max(0, ...cycleEntries.map((entry) => entry.case_number)) + 1;
+    const { error } = await saveQiaEntry({
+      project_id: project.id,
+      cycle,
+      case_number: nextCase,
+      value_numeric: numeric,
+      secondary_value: secondary.trim() ? Number(secondary) : null,
+      category_label: category.trim() || null,
+      note: note.trim() || null,
+    });
+    if (error) {
+      Alert.alert("Could not log this case.");
+      return;
+    }
+    setValue("");
+    setSecondary("");
+    setCategory("");
+    setNote("");
+    await onChanged();
+  };
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.banner}>
+        Do not enter any patient-identifiable data (no names, DOBs, NHS/CHI numbers, or specific dates of birth).
+      </Text>
+      <Text style={styles.meta}>
+        {cycleEntries.length} / {project.target_sample_size} {cycle === "baseline" ? "baseline" : "post-intervention"} cases logged
+      </Text>
+      {project.metric_config.type === "duration" ? (
+        <View style={styles.timer}>
+          <Text style={styles.timerValue}>{formatStopwatch(elapsed)}</Text>
+          <View style={styles.row}>
+            <Pressable
+              style={styles.outlineBtn}
+              onPress={() => {
+                if (running) {
+                  if (startedAt.current !== null) {
+                    accumulated.current += (Date.now() - startedAt.current) / 1000;
+                    startedAt.current = null;
+                  }
+                  setRunning(false);
+                  setElapsed(accumulated.current);
+                } else {
+                  startedAt.current = Date.now();
+                  setRunning(true);
+                }
+              }}
+            >
+              <Text style={styles.outlineBtnText}>{running ? "Pause" : "Start"}</Text>
+            </Pressable>
+            <Pressable
+              style={styles.outlineBtn}
+              onPress={() => {
+                setValue(String(secondsToMinutes(elapsed)));
+                accumulated.current = 0;
+                startedAt.current = null;
+                setElapsed(0);
+                setRunning(false);
+              }}
+            >
+              <Text style={styles.outlineBtnText}>Use this time</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+      <Text style={styles.label}>
+        Case #{cycleEntries.length + 1} · {project.metric_config.primaryLabel}
+      </Text>
+      <TextInput style={styles.input} keyboardType="decimal-pad" value={value} onChangeText={setValue} />
+      {project.metric_config.secondaryLabel ? (
+        <>
+          <Text style={styles.label}>{project.metric_config.secondaryLabel}</Text>
+          <TextInput style={styles.input} keyboardType="decimal-pad" value={secondary} onChangeText={setSecondary} />
+        </>
+      ) : null}
+      {project.metric_config.categoryLabel ? (
+        <>
+          <Text style={styles.label}>{project.metric_config.categoryLabel}</Text>
+          <TextInput style={styles.input} value={category} onChangeText={setCategory} />
+        </>
+      ) : null}
+      <Text style={styles.label}>Brief anonymised note (optional)</Text>
+      <TextInput style={styles.input} value={note} onChangeText={setNote} />
+      <Pressable style={styles.primaryBtn} onPress={() => void logCase()}>
+        <Text style={styles.primaryBtnText}>Log case</Text>
+      </Pressable>
+      {cycleEntries.map((entry) => (
+        <View key={entry.id} style={styles.entryRow}>
+          <Text style={styles.body}>
+            Case #{entry.case_number}: {formatStat(Number(entry.value_numeric))} {project.metric_config.unit}
+          </Text>
+          <Pressable
+            onPress={() => {
+              Alert.alert("Delete this case?", "", [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Delete",
+                  style: "destructive",
+                  onPress: () => {
+                    void deleteQiaEntry(entry.id).then(onChanged);
+                  },
+                },
+              ]);
+            }}
+          >
+            <Text style={styles.danger}>Delete</Text>
+          </Pressable>
+        </View>
+      ))}
+      <Pressable style={styles.primaryBtn} onPress={onContinue}>
+        <Text style={styles.primaryBtnText}>Continue</Text>
+      </Pressable>
+    </View>
+  );
+};
+
+const Bar = ({
+  label,
+  value,
+  max,
+  colors,
+}: {
+  label: string;
+  value: number | null;
+  max: number;
+  colors: ColorPalette;
+}) => (
+  <View style={{ marginTop: 8 }}>
+    <Text style={{ color: colors.textMuted, marginBottom: 4 }}>
+      {label}: {formatStat(value)}
+    </Text>
+    <View style={{ height: 10, backgroundColor: colors.hoverBg, borderRadius: 8 }}>
+      <View
+        style={{
+          height: 10,
+          width: `${value === null ? 0 : Math.round((value / max) * 100)}%`,
+          backgroundColor: colors.primary,
+          borderRadius: 8,
+        }}
+      />
+    </View>
+  </View>
+);
+
+const makeStyles = (colors: ColorPalette) =>
+  StyleSheet.create({
+    flex: { flex: 1, backgroundColor: colors.background },
+    center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
+    content: { padding: spacing.md, paddingBottom: 48 },
+    status: { fontFamily: fonts.medium, color: colors.textMuted, marginBottom: spacing.sm },
+    guide: {
+      backgroundColor: colors.primaryMuted,
+      borderRadius: radii.lg,
+      padding: spacing.md,
+      marginBottom: spacing.md,
+    },
+    guideTitle: { fontFamily: fonts.bold, color: colors.text, marginBottom: 4 },
+    guideBody: { fontFamily: fonts.regular, color: colors.textMuted, lineHeight: 20 },
+    stepRow: { marginBottom: spacing.md },
+    stepChip: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 999,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      marginRight: 8,
+      backgroundColor: colors.surface,
+    },
+    stepChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+    stepChipText: { fontFamily: fonts.medium, color: colors.textMuted, fontSize: 12 },
+    stepChipTextActive: { color: "#fff" },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radii.lg,
+      padding: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      gap: 8,
+    },
+    label: { fontFamily: fonts.medium, color: colors.text, marginTop: 6 },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radii.sm,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      color: colors.text,
+      backgroundColor: colors.background,
+    },
+    multiline: { minHeight: 88, textAlignVertical: "top" },
+    choice: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radii.sm,
+      padding: 10,
+    },
+    choiceActive: { borderColor: colors.primary, backgroundColor: colors.primaryMuted },
+    primaryBtn: {
+      backgroundColor: colors.primary,
+      borderRadius: radii.sm,
+      paddingVertical: 12,
+      alignItems: "center",
+      marginTop: 8,
+    },
+    primaryBtnText: { color: "#fff", fontFamily: fonts.bold },
+    outlineBtn: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radii.sm,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      alignItems: "center",
+      marginTop: 8,
+    },
+    outlineBtnText: { color: colors.primary, fontFamily: fonts.medium },
+    body: { fontFamily: fonts.regular, color: colors.text, lineHeight: 20 },
+    meta: { fontFamily: fonts.regular, color: colors.textMuted, lineHeight: 20 },
+    sectionTitle: { fontFamily: fonts.bold, color: colors.text, fontSize: 18 },
+    banner: {
+      backgroundColor: "#fffbeb",
+      color: "#92400e",
+      padding: 10,
+      borderRadius: radii.sm,
+      overflow: "hidden",
+    },
+    timer: { backgroundColor: colors.hoverBg, borderRadius: radii.sm, padding: 12 },
+    timerValue: { fontFamily: fonts.bold, fontSize: 28, color: colors.text, marginBottom: 8 },
+    row: { flexDirection: "row", gap: 8 },
+    entryRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    danger: { color: colors.danger, fontFamily: fonts.medium },
+    link: { color: colors.primary, fontFamily: fonts.medium, marginTop: 4 },
+    consent: { marginTop: 16, gap: 8 },
+  });
+
+export default QiaWorkspaceScreen;

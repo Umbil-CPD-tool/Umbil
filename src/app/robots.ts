@@ -22,6 +22,7 @@ const privatePaths = [
   '/psq/',
   '/msf/',
   '/tf/',
+  '/qia/',
 ];
 
 const answerCrawlers = [

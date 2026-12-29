@@ -184,15 +184,12 @@ const PortfolioScreen = () => {
       smart_aim: qiaTemplate.key === "custom" ? qiaAim : qiaTemplate.smartAim,
       metric_config: qiaTemplate.metricConfig,
       target_sample_size: qiaTemplate.targetSampleSize,
-      intervention_details:
-        qiaTemplate.key === "custom"
-          ? { changeIntroduced: "", implementedOn: "", peopleAndResources: "", earlyBarriers: "" }
-          : {
-              changeIntroduced: qiaTemplate.suggestedIntervention,
-              implementedOn: "",
-              peopleAndResources: "",
-              earlyBarriers: "",
-            },
+      intervention_details: {
+        changeIntroduced: "",
+        implementedOn: "",
+        peopleAndResources: "",
+        earlyBarriers: "",
+      },
     });
     setCreating(false);
     if (error || !data) {

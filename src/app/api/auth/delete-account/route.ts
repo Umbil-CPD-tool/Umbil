@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import { supabaseService } from "@/lib/supabaseService";
 import { supabase } from "@/lib/supabase";
 import { CORS_HEADERS, corsPreflight } from "@/lib/cors";
+import { qiaImpactSourceHash } from "@/lib/qia/consentHash";
 import { cancelCustomerSubscriptions } from "@/lib/stripe/cancelCustomerSubscriptions";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_dummy_build_key", {
@@ -54,10 +55,11 @@ export async function DELETE(req: NextRequest) {
       await cancelCustomerSubscriptions(stripe, customerId);
     }
 
-    const [cyclesResult, surveysResult, teachingResult] = await Promise.allSettled([
+    const [cyclesResult, surveysResult, teachingResult, qiaResult] = await Promise.allSettled([
       supabaseService.from('msf_cycles').select('id').eq('user_id', userId),
       supabaseService.from('psq_surveys').select('id').eq('user_id', userId),
       supabaseService.from('teaching_feedback_forms').select('id').eq('user_id', userId),
+      supabaseService.from('qia_projects').select('id').eq('user_id', userId),
     ]);
 
     const cycleIds =
@@ -72,6 +74,11 @@ export async function DELETE(req: NextRequest) {
       teachingResult.status === 'fulfilled' && teachingResult.value.data
         ? teachingResult.value.data.map((row: { id: string }) => row.id)
         : [];
+    const qiaProjectIds =
+      qiaResult.status === 'fulfilled' && qiaResult.value.data
+        ? qiaResult.value.data.map((row: { id: string }) => row.id)
+        : [];
+    const qiaImpactHashes = qiaProjectIds.map((projectId) => qiaImpactSourceHash(userId, projectId));
 
     // 2. Explicitly delete associated data first
     await Promise.allSettled([
@@ -96,12 +103,17 @@ export async function DELETE(req: NextRequest) {
       teachingFormIds.length > 0
         ? supabaseService.from('teaching_feedback_responses').delete().in('form_id', teachingFormIds)
         : Promise.resolve(),
+      supabaseService.from('qia_entries').delete().eq('user_id', userId),
+      qiaImpactHashes.length > 0
+        ? supabaseService.from('qia_anonymised_impact').delete().in('source_hash', qiaImpactHashes)
+        : Promise.resolve(),
     ]);
 
     await Promise.allSettled([
       supabaseService.from('msf_cycles').delete().eq('user_id', userId),
       supabaseService.from('psq_surveys').delete().eq('user_id', userId),
       supabaseService.from('teaching_feedback_forms').delete().eq('user_id', userId),
+      supabaseService.from('qia_projects').delete().eq('user_id', userId),
     ]);
 
     // 3. Use the Service Role client to delete the user from auth.users.

@@ -63,7 +63,7 @@ export default function PrivacyPage() {
                   <strong>Account Information:</strong> When you sign up, we collect your email address and authentication credentials (managed securely via Supabase), plus the professional details you choose to add — name, role/grade (which may include specialty), UK nation, and workplace setting.
                 </li>
                 <li>
-                  <strong>Appraisal Tools (PSQ, MSF & Teaching Feedback):</strong> The app collects patient survey data for the Patient Satisfaction Questionnaire (PSQ), doctor or staff survey data for the Multi-Source Feedback (MSF), and learner survey data for Teaching Feedback. <strong>All of this data is strictly anonymized.</strong> To prevent the identification of individual patients, colleagues or learners, the only personal information tracked and stored alongside an individual survey submission is the specific date the survey was entered. No identifiable patient or learner details are recorded.
+                  <strong>Appraisal Tools (PSQ, MSF, Teaching Feedback & QIA):</strong> The app collects patient survey data for the Patient Satisfaction Questionnaire (PSQ), doctor or staff survey data for the Multi-Source Feedback (MSF), and learner survey data for Teaching Feedback. Quality Improvement Activity (QIA) projects store the clinician&apos;s own aim, anonymised case measures, intervention notes, and reflection. <strong>Survey data is strictly anonymized.</strong> To prevent the identification of individual patients, colleagues or learners, the only personal information tracked and stored alongside an individual survey submission is the specific date the survey was entered. No identifiable patient or learner details are recorded. If you opt in on an Umbil-related QIA, we store only anonymised aggregate metrics (role, sample size, means, percentage change, and template type). You can revoke that sharing at any time.
                 </li>
                 <li>
                   <strong>Usage Data:</strong> We store the reflections, PDP goals, and clinical questions you generate to build your personal learning portfolio. 
@@ -139,7 +139,7 @@ export default function PrivacyPage() {
                 We retain your personal profile data, CPD logs, and anonymized appraisal cycles only for as long as your account remains active with us. This ensures your historical data is reliably available for your annual appraisals.
               </p>
               <p>
-                You may delete your account via the <strong>Settings</strong> page. That cancels any active Stripe subscription, then removes your profile and the chat, CPD, PDP, tool history, memories, and PSQ/MSF/Teaching Feedback records stored against it. A content report you submitted may be kept so we can review the issue. Deletion does not reach copies already sent to an AI provider.
+                You may delete your account via the <strong>Settings</strong> page. That cancels any active Stripe subscription, then removes your profile and the chat, CPD, PDP, tool history, memories, PSQ/MSF/Teaching Feedback, and QIA records stored against it. A content report you submitted may be kept so we can review the issue. Deletion does not reach copies already sent to an AI provider.
               </p>
             </section>
 

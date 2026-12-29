@@ -52,6 +52,7 @@ export default function AppLayout() {
         <Stack.Screen name="psq/[id]" options={{ headerShown: true }} />
         <Stack.Screen name="msf/[id]" options={{ headerShown: true }} />
         <Stack.Screen name="tf/[id]" options={{ headerShown: true }} />
+        <Stack.Screen name="qia/[id]" options={{ headerShown: true, title: "QIA" }} />
         <Stack.Screen name="settings" options={{ headerShown: true }} />
         <Stack.Screen name="contact" options={{ headerShown: true }} />
         <Stack.Screen name="pro" options={{ headerShown: true }} />
