@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useImperativeHandle, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ClipboardList, Plus, Sparkles, Trash2 } from "lucide-react";
@@ -13,7 +13,13 @@ import { normalizeProject } from "@/lib/qia/normalize";
 import { qiaAuthHeaders } from "@/lib/qia/client";
 import { createProjectSchema, parseOrError } from "@/lib/qia/validation";
 
-export const QiaDashboard = () => {
+export const QiaDashboard = ({
+  embedded = false,
+  onRef,
+}: {
+  embedded?: boolean;
+  onRef?: (ref: { openModal: () => void }) => void;
+}) => {
   const router = useRouter();
   const { email, isPro } = useUserEmail();
   const [projects, setProjects] = useState<QiaProject[]>([]);
@@ -67,6 +73,10 @@ export const QiaDashboard = () => {
     setCustomTitle("Custom QIA");
     setModalOpen(true);
   };
+
+  useImperativeHandle(onRef, () => ({
+    openModal: openStart,
+  }));
 
   const draftWithAi = async () => {
     if (!problemDraft.trim()) {
@@ -173,21 +183,23 @@ export const QiaDashboard = () => {
 
   return (
     <div>
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-[var(--umbil-text)] mb-2">Quality Improvement Activity</h1>
-          <p className="text-[var(--umbil-muted)] text-lg">
-            A QIA is a short improvement project for appraisal: measure something now, try a change, measure again, then reflect.
-          </p>
+      {!embedded && (
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-[var(--umbil-text)] mb-2">Quality Improvement Activity</h1>
+            <p className="text-[var(--umbil-muted)] text-lg">
+              A QIA is a short improvement project for appraisal: measure something now, try a change, measure again, then reflect.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openStart}
+            className="btn btn--primary flex items-center gap-2 px-6 py-3 shadow-lg shadow-teal-500/20 whitespace-nowrap"
+          >
+            <Plus size={20} /> Start New QIA
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={openStart}
-          className="btn btn--primary flex items-center gap-2 px-6 py-3 shadow-lg shadow-teal-500/20 whitespace-nowrap"
-        >
-          <Plus size={20} /> Start New QIA
-        </button>
-      </div>
+      )}
 
       <div className="bg-[var(--umbil-brand-teal)]/5 border border-[var(--umbil-brand-teal)]/20 rounded-xl p-5 mb-8">
         <h2 className="font-bold text-[var(--umbil-text)] mb-2">How a two-cycle QIA works</h2>

@@ -9,7 +9,7 @@ export const WEB_PATHS = {
   captureLearning: "/capture-learning",
   pdp: "/pdp",
   psq: "/psq",
-  qia: "/qia",
+  qia: "/psq?tab=qia",
   psqAppraisals: "/psq-appraisals",
   msfAppraisals: "/msf-appraisals",
   profile: "/profile",

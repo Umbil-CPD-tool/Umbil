@@ -95,7 +95,6 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
     { href: "/profile", label: "Profile" },
     { href: "/pdp", label: "PDP" },
     { href: "/psq", label: "Appraisals" },
-    { href: "/qia", label: "QIA" },
   ];
 
   const historyLimit = windowWidth < 768 ? 5 : 10;

@@ -64,7 +64,7 @@ export const QiaWorkspace = () => {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) {
-      router.push("/qia");
+      router.push("/psq?tab=qia");
       return;
     }
     const { data, error } = await supabase
@@ -74,7 +74,7 @@ export const QiaWorkspace = () => {
       .eq("user_id", user.id)
       .maybeSingle();
     if (error || !data) {
-      router.push("/qia");
+      router.push("/psq?tab=qia");
       return;
     }
     const nextProject = normalizeProject(data as Record<string, unknown>);
@@ -375,8 +375,8 @@ export const QiaWorkspace = () => {
   return (
     <section className="bg-[var(--umbil-bg)] min-h-screen pb-20">
       <div className="container mx-auto max-w-[1000px] px-5 py-8">
-        <Link href="/qia" className="inline-flex items-center gap-2 text-[var(--umbil-muted)] hover:text-[var(--umbil-brand-teal)] text-sm font-medium mb-4">
-          <ArrowLeft size={16} /> Back to QIA dashboard
+        <Link href="/psq?tab=qia" className="inline-flex items-center gap-2 text-[var(--umbil-muted)] hover:text-[var(--umbil-brand-teal)] text-sm font-medium mb-4">
+          <ArrowLeft size={16} /> Back to Appraisals
         </Link>
         <div className="flex justify-between items-start gap-4 mb-6">
           <div>
