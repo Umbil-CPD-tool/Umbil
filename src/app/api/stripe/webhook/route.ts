@@ -9,6 +9,7 @@ import {
   classifyBillingEvent,
   monthlyRecurringPence,
 } from "@/lib/analytics/conversionFunnel";
+import { subscriptionPeriodEndIso } from "@/lib/stripe/subscriptionPeriodEnd";
 
 // Initialize Stripe with a fallback for build-time safety
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_dummy_build_key", {
@@ -178,10 +179,11 @@ export async function POST(req: NextRequest) {
 
         if (profile) {
           const entitled = status === "active" || status === "trialing";
+          const periodEnd = subscriptionPeriodEndIso(subscription);
           await supabaseService.from('profiles').update({
             subscription_status: status,
             is_pro: entitled,
-            current_period_end: new Date((subscription as any).current_period_end * 1000).toISOString(),
+            ...(periodEnd ? { current_period_end: periodEnd } : {}),
           }).eq('id', profile.id);
 
           const previousStatus =
