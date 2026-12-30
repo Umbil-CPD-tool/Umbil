@@ -93,6 +93,30 @@ describe("QIA statistical calculations", () => {
     assert.match(comparison.sampleNote, /Cycle 2/);
   });
 
+  it("shows compliance as a percentage and yes/n counts", () => {
+    const comparison = compareCycles(
+      [
+        entry("baseline", 1, 1),
+        entry("baseline", 0, 2),
+        entry("post", 1, 1),
+        entry("post", 1, 2),
+      ],
+      { lowerIsBetter: false, type: "compliance" }
+    );
+    assert.equal(comparison.compliance?.baselineYes, 1);
+    assert.equal(comparison.compliance?.postPercent, 100);
+    assert.equal(comparison.baselineHeadline, 0.5);
+  });
+
+  it("uses median as the duration headline", () => {
+    const comparison = compareCycles(
+      [entry("baseline", 4, 1), entry("baseline", 20, 2), entry("baseline", 6, 3), entry("post", 3, 1)],
+      { lowerIsBetter: true, type: "duration" }
+    );
+    assert.equal(comparison.headlineLabel, "Median");
+    assert.equal(comparison.baselineHeadline, 6);
+  });
+
   it("converts stopwatch seconds into minutes", () => {
     assert.equal(secondsToMinutes(90), 1.5);
     assert.equal(secondsToMinutes(0), 0);

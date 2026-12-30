@@ -28,6 +28,20 @@ export async function callQiaCoach(body: Record<string, unknown>) {
   return json;
 }
 
+export async function deleteQiaProjectRemote(projectId: string) {
+  const { apiUrl } = getPublicEnv();
+  const response = await fetch(`${apiUrl.replace(/\/$/, "")}${API_PATHS.qiaDelete}`, {
+    method: "POST",
+    headers: await authHeaders(),
+    body: JSON.stringify({ projectId }),
+  });
+  const json = (await response.json()) as Record<string, unknown>;
+  if (!response.ok) {
+    throw new Error(String(json.error || "Could not delete this QIA."));
+  }
+  return json;
+}
+
 export async function setQiaConsent(projectId: string, share: boolean) {
   const { apiUrl } = getPublicEnv();
   const response = await fetch(`${apiUrl.replace(/\/$/, "")}${API_PATHS.qiaConsent}`, {

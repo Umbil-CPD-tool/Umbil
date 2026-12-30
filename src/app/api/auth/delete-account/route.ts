@@ -78,7 +78,12 @@ export async function DELETE(req: NextRequest) {
       qiaResult.status === 'fulfilled' && qiaResult.value.data
         ? qiaResult.value.data.map((row: { id: string }) => row.id)
         : [];
-    const qiaImpactHashes = qiaProjectIds.map((projectId) => qiaImpactSourceHash(userId, projectId));
+    let qiaImpactHashes: string[] = [];
+    try {
+      qiaImpactHashes = qiaProjectIds.map((projectId) => qiaImpactSourceHash(userId, projectId));
+    } catch (error) {
+      console.error("[Umbil] QIA impact hash failed during account deletion:", error);
+    }
 
     // 2. Explicitly delete associated data first
     await Promise.allSettled([

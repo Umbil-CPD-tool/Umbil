@@ -5,11 +5,21 @@ import { formatStat } from "@/lib/qia/stats";
 
 const styles = StyleSheet.create({
   page: {
-    padding: 36,
+    paddingTop: 48,
+    paddingBottom: 48,
+    paddingHorizontal: 36,
     fontFamily: "Helvetica",
     fontSize: 10,
     color: "#1e293b",
     lineHeight: 1.4,
+  },
+  header: {
+    position: "absolute",
+    top: 20,
+    left: 36,
+    right: 36,
+    fontSize: 8,
+    color: "#64748b",
   },
   title: { fontFamily: "Helvetica-Bold", fontSize: 18, color: "#0f172a", marginBottom: 8 },
   muted: { fontSize: 9, color: "#64748b", marginBottom: 12 },
@@ -41,7 +51,14 @@ const styles = StyleSheet.create({
   headerCell: { flex: 1, fontSize: 8, color: "#64748b", textTransform: "uppercase" },
   barTrack: { height: 10, backgroundColor: "#ccfbf1", marginBottom: 8 },
   barFill: { height: 10, backgroundColor: "#0f766e" },
-  footer: { marginTop: 16, fontSize: 8, color: "#64748b" },
+  footer: {
+    position: "absolute",
+    bottom: 20,
+    left: 36,
+    right: 36,
+    fontSize: 8,
+    color: "#64748b",
+  },
 });
 
 export const QiaReportPdf = ({ report }: { report: QiaReport }) => {
@@ -51,7 +68,10 @@ export const QiaReportPdf = ({ report }: { report: QiaReport }) => {
 
   return (
     <Document>
-      <Page size="A4" style={styles.page}>
+      <Page size="A4" style={styles.page} wrap>
+        <Text style={styles.header} fixed>
+          Umbil QIA report · {report.title}
+        </Text>
         <Text style={styles.title}>Quality Improvement Activity Report</Text>
         <Text style={styles.muted}>
           {report.clinicianName} · {report.roleLabel} · {report.dateRange}
@@ -79,7 +99,7 @@ export const QiaReportPdf = ({ report }: { report: QiaReport }) => {
           <Text style={styles.headerCell}>Cycle 2</Text>
         </View>
         {report.comparisonRows.map((row) => (
-          <View key={row.label} style={styles.tableRow}>
+          <View key={row.label} style={styles.tableRow} wrap={false}>
             <Text style={styles.cell}>{row.label}</Text>
             <Text style={styles.cell}>{row.baseline}</Text>
             <Text style={styles.cell}>{row.post}</Text>
@@ -88,7 +108,7 @@ export const QiaReportPdf = ({ report }: { report: QiaReport }) => {
         <Text style={styles.body}>{report.changeSummary}</Text>
         <Text style={styles.muted}>{report.sampleNote}</Text>
 
-        <Text style={styles.sectionTitle}>Visual comparison (mean)</Text>
+        <Text style={styles.sectionTitle}>Visual comparison ({report.chart.label.toLowerCase()})</Text>
         <Text style={styles.body}>
           Cycle 1: {formatStat(report.chart.baselineMean)} {report.chart.unit}
         </Text>
@@ -103,17 +123,19 @@ export const QiaReportPdf = ({ report }: { report: QiaReport }) => {
         </View>
 
         <Text style={styles.sectionTitle}>Anonymised case log summary</Text>
-        <View style={styles.tableHeader}>
+        <View style={styles.tableHeader} fixed>
           <Text style={styles.headerCell}>Cycle</Text>
           <Text style={styles.headerCell}>Case</Text>
           <Text style={styles.headerCell}>Value</Text>
+          <Text style={styles.headerCell}>Secondary</Text>
           <Text style={styles.headerCell}>Note</Text>
         </View>
         {report.caseLog.map((row) => (
-          <View key={`${row.cycle}-${row.caseNumber}`} style={styles.tableRow}>
+          <View key={`${row.cycle}-${row.caseNumber}`} style={styles.tableRow} wrap={false}>
             <Text style={styles.cell}>{row.cycle}</Text>
             <Text style={styles.cell}>{String(row.caseNumber)}</Text>
             <Text style={styles.cell}>{row.value}</Text>
+            <Text style={styles.cell}>{row.secondary}</Text>
             <Text style={styles.cell}>{row.note}</Text>
           </View>
         ))}
@@ -122,7 +144,15 @@ export const QiaReportPdf = ({ report }: { report: QiaReport }) => {
         <Text style={styles.body}>What the data showed: {report.reflection.dataShowed}</Text>
         <Text style={styles.body}>What worked and challenges: {report.reflection.workedAndChallenges}</Text>
         <Text style={styles.body}>Sustainability and next cycle: {report.reflection.sustainAndNext}</Text>
-        <Text style={styles.footer}>{report.footer}</Text>
+        <Text style={styles.body}>How findings were shared with the team: {report.teamSharing}</Text>
+        <Text style={styles.body}>Good practice maintained / follow-up: {report.practiceMaintained}</Text>
+        <Text
+          style={styles.footer}
+          fixed
+          render={({ pageNumber, totalPages }) =>
+            `${report.footer}  ·  Page ${pageNumber} of ${totalPages}`
+          }
+        />
       </Page>
     </Document>
   );

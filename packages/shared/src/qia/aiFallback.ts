@@ -35,11 +35,17 @@ export const fallbackDataSummary = (comparison: CycleComparison, unit: string): 
     return "A Cycle 1 versus Cycle 2 summary needs at least one logged case in each cycle.";
   }
   return [
-    `Cycle 1 n=${comparison.baseline.n}, mean ${formatStat(comparison.baseline.mean)} ${unit}.`,
-    `Cycle 2 n=${comparison.post.n}, mean ${formatStat(comparison.post.mean)} ${unit}.`,
+    `Cycle 1 n=${comparison.baseline.n}, ${comparison.headlineLabel.toLowerCase()} ${formatStat(comparison.baselineHeadline)} ${unit}.`,
+    `Cycle 2 n=${comparison.post.n}, ${comparison.headlineLabel.toLowerCase()} ${formatStat(comparison.postHeadline)} ${unit}.`,
+    `Mean ${formatStat(comparison.baseline.mean)} → ${formatStat(comparison.post.mean)} ${unit}; median ${formatStat(comparison.baseline.median)} → ${formatStat(comparison.post.median)} ${unit}.`,
+    comparison.secondary
+      ? `${comparison.secondary.label}: ${formatStat(comparison.secondary.baselineMean)} → ${formatStat(comparison.secondary.postMean)}.`
+      : "",
     `Absolute change ${formatStat(comparison.absoluteChange)} ${unit}; percentage change ${formatPercent(comparison.percentChange)}.`,
     comparison.sampleNote,
-  ].join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
 };
 
 export const fallbackReflectionQuestions = (comparison: CycleComparison): string[] => {
@@ -48,7 +54,7 @@ export const fallbackReflectionQuestions = (comparison: CycleComparison): string
     "Which parts of the change were easy to keep doing on a busy day, and which parts slipped?",
     "What would you measure next if you ran a further PDSA cycle?",
   ];
-  if (comparison.baseline.n < 5 || comparison.post.n < 5) {
+  if (comparison.baseline.n < 10 || comparison.post.n < 10) {
     questions.unshift(
       "Your sample is small. How confident are you that the change you saw would still appear if you logged more cases?"
     );

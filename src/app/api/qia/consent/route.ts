@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { supabaseService } from "@/lib/supabaseService";
 import { CORS_HEADERS, corsPreflight } from "@/lib/cors";
-import { QIA_IMPACT_CONSENT_VERSION } from "@/lib/qia/gating";
-import { buildAnonymisedImpactPayload } from "@/lib/qia/consent";
+import { QIA_IMPACT_CONSENT_VERSION, QIA_IMPACT_MIN_CYCLE_N } from "@/lib/qia/gating";
+import { anonymisedPayloadContainsPii, buildAnonymisedImpactPayload } from "@/lib/qia/consent";
 import { qiaImpactSourceHash } from "@/lib/qia/consentHash";
 import { normalizeEntry, normalizeProject } from "@/lib/qia/normalize";
 import { consentRequestSchema, parseOrError, payloadExceedsLimit } from "@/lib/qia/validation";
@@ -59,7 +59,15 @@ export async function POST(req: NextRequest) {
   }
 
   const project = normalizeProject(projectRow as Record<string, unknown>);
-  const sourceHash = qiaImpactSourceHash(userId, project.id);
+  let sourceHash: string;
+  try {
+    sourceHash = qiaImpactSourceHash(userId, project.id);
+  } catch {
+    return NextResponse.json(
+      { error: "Impact sharing is not configured." },
+      { status: 500, headers: CORS_HEADERS }
+    );
+  }
 
   if (!share) {
     await supabaseService.from("qia_anonymised_impact").delete().eq("source_hash", sourceHash);
@@ -96,6 +104,22 @@ export async function POST(req: NextRequest) {
   if (!payload) {
     return NextResponse.json(
       { error: "Impact sharing is only available for Umbil-related QIA templates." },
+      { status: 400, headers: CORS_HEADERS }
+    );
+  }
+
+  if (payload.baseline_n < QIA_IMPACT_MIN_CYCLE_N || payload.post_n < QIA_IMPACT_MIN_CYCLE_N) {
+    return NextResponse.json(
+      {
+        error: `Share anonymised metrics after at least ${QIA_IMPACT_MIN_CYCLE_N} cases in each cycle.`,
+      },
+      { status: 400, headers: CORS_HEADERS }
+    );
+  }
+
+  if (anonymisedPayloadContainsPii(payload, [project.role_label || "", project.title])) {
+    return NextResponse.json(
+      { error: "Could not store anonymised impact." },
       { status: 400, headers: CORS_HEADERS }
     );
   }

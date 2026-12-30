@@ -41,6 +41,14 @@ export const normalizeMetricConfig = (value: unknown): QiaMetricConfig => {
       typeof row.lowerIsBetter === "boolean"
         ? row.lowerIsBetter
         : DEFAULT_METRIC_CONFIG.lowerIsBetter,
+    measurableOutcomes:
+      typeof row.measurableOutcomes === "string" ? row.measurableOutcomes : undefined,
+    dataCollectionSchema:
+      typeof row.dataCollectionSchema === "string" ? row.dataCollectionSchema : undefined,
+    aiAssisted: row.aiAssisted === true,
+    teamSharing: typeof row.teamSharing === "string" ? row.teamSharing : undefined,
+    practiceMaintained:
+      typeof row.practiceMaintained === "string" ? row.practiceMaintained : undefined,
   };
 };
 

@@ -1,5 +1,11 @@
 import { escapeQiaHtml as escapeHtml } from "./escapeHtml";
-import { compareCycles, formatPercent, formatStat } from "./stats";
+import {
+  comparisonTableRows,
+  compareCycles,
+  displayMetricValue,
+  formatPercent,
+  formatStat,
+} from "./stats";
 import { QIA_STATUS_LABELS, type QiaEntry, type QiaProject } from "./types";
 import { getQiaTemplate } from "./templates";
 
@@ -23,8 +29,11 @@ export type QiaReport = {
   comparisonRows: { label: string; baseline: string; post: string }[];
   changeSummary: string;
   sampleNote: string;
-  chart: { baselineMean: number; postMean: number; unit: string };
-  caseLog: { cycle: string; caseNumber: number; value: string; note: string }[];
+  chart: { baselineMean: number; postMean: number; unit: string; label: string };
+  teamSharing: string;
+  practiceMaintained: string;
+  aiAssisted: boolean;
+  caseLog: { cycle: string; caseNumber: number; value: string; secondary: string; note: string }[];
   reflection: { dataShowed: string; workedAndChallenges: string; sustainAndNext: string };
   footer: string;
 };
@@ -76,40 +85,18 @@ export const buildQiaReport = (input: {
       peopleAndResources: project.intervention_details.peopleAndResources || "Not recorded.",
       earlyBarriers: project.intervention_details.earlyBarriers || "Not recorded.",
     },
-    comparisonRows: [
-      {
-        label: "Sample count (n)",
-        baseline: String(comparison.baseline.n),
-        post: String(comparison.post.n),
-      },
-      {
-        label: "Mean",
-        baseline: formatStat(comparison.baseline.mean),
-        post: formatStat(comparison.post.mean),
-      },
-      {
-        label: "Median",
-        baseline: formatStat(comparison.baseline.median),
-        post: formatStat(comparison.post.median),
-      },
-      {
-        label: "Minimum",
-        baseline: formatStat(comparison.baseline.min),
-        post: formatStat(comparison.post.min),
-      },
-      {
-        label: "Maximum",
-        baseline: formatStat(comparison.baseline.max),
-        post: formatStat(comparison.post.max),
-      },
-    ],
-    changeSummary: `Absolute change ${formatStat(comparison.absoluteChange)} ${unit}. Percentage change ${formatPercent(comparison.percentChange)}. Status: ${QIA_STATUS_LABELS[project.status]}.`,
+    comparisonRows: comparisonTableRows(comparison, project.metric_config),
+    changeSummary: `${comparison.headlineLabel} change ${formatStat(comparison.absoluteChange)} ${project.metric_config.type === "compliance" ? "percentage points" : unit}. Percentage change ${formatPercent(comparison.percentChange)}. Status: ${QIA_STATUS_LABELS[project.status]}.`,
     sampleNote: comparison.sampleNote,
     chart: {
-      baselineMean: comparison.baseline.mean ?? 0,
-      postMean: comparison.post.mean ?? 0,
-      unit,
+      baselineMean: displayMetricValue(comparison.baselineHeadline, project.metric_config.type) ?? 0,
+      postMean: displayMetricValue(comparison.postHeadline, project.metric_config.type) ?? 0,
+      unit: project.metric_config.type === "compliance" ? "%" : unit,
+      label: comparison.headlineLabel,
     },
+    teamSharing: project.metric_config.teamSharing || "Not recorded.",
+    practiceMaintained: project.metric_config.practiceMaintained || "Not recorded.",
+    aiAssisted: project.metric_config.aiAssisted === true,
     caseLog: entries
       .slice()
       .sort((a, b) => a.cycle.localeCompare(b.cycle) || a.case_number - b.case_number)
@@ -118,6 +105,8 @@ export const buildQiaReport = (input: {
         caseNumber: entry.case_number,
         value: `${formatStat(Number(entry.value_numeric))} ${unit}`,
         note: entry.note || "—",
+        secondary:
+          entry.secondary_value == null ? "—" : formatStat(Number(entry.secondary_value)),
       })),
     reflection: {
       dataShowed: project.reflection.dataShowed || "Not recorded.",
@@ -125,7 +114,7 @@ export const buildQiaReport = (input: {
       sustainAndNext: project.reflection.sustainAndNext || "Not recorded.",
     },
     footer:
-      "This report contains self-logged quality improvement data. No patient-identifiable data (names, dates of birth, NHS/CHI numbers) should be included. Umbil is a clinical support tool; the clinician remains responsible for the accuracy of the QIA.",
+      `This report contains self-logged quality improvement data. No patient-identifiable data (names, dates of birth, NHS/CHI numbers) should be included. Data and reflections authored by the clinician. Optional AI coaching/wording assistance used: ${project.metric_config.aiAssisted ? "Yes" : "No"}. Umbil is a clinical support tool; the clinician remains responsible for the accuracy of the QIA.`,
   };
 };
 
@@ -142,7 +131,7 @@ export const qiaReportToHtml = (report: QiaReport): string => {
   const cases = report.caseLog
     .map(
       (row) =>
-        `<tr><td>${escapeHtml(row.cycle)}</td><td>${row.caseNumber}</td><td>${escapeHtml(row.value)}</td><td>${escapeHtml(row.note)}</td></tr>`
+        `<tr><td>${escapeHtml(row.cycle)}</td><td>${row.caseNumber}</td><td>${escapeHtml(row.value)}</td><td>${escapeHtml(row.secondary)}</td><td>${escapeHtml(row.note)}</td></tr>`
     )
     .join("");
 
@@ -184,20 +173,22 @@ export const qiaReportToHtml = (report: QiaReport): string => {
   </table>
   <p>${escapeHtml(report.changeSummary)}</p>
   <p class="muted">${escapeHtml(report.sampleNote)}</p>
-  <h2>Visual comparison (mean)</h2>
+  <h2>Visual comparison (${escapeHtml(report.chart.label.toLowerCase())})</h2>
   <p>Cycle 1: ${escapeHtml(formatStat(report.chart.baselineMean))} ${escapeHtml(report.chart.unit)}</p>
   <div class="bar"><span style="width:${baselineWidth}%"></span></div>
   <p>Cycle 2: ${escapeHtml(formatStat(report.chart.postMean))} ${escapeHtml(report.chart.unit)}</p>
   <div class="bar"><span style="width:${postWidth}%"></span></div>
   <h2>Anonymised case log summary</h2>
   <table>
-    <thead><tr><th>Cycle</th><th>Case</th><th>Value</th><th>Note</th></tr></thead>
-    <tbody>${cases || "<tr><td colspan='4'>No cases logged.</td></tr>"}</tbody>
+    <thead><tr><th>Cycle</th><th>Case</th><th>Value</th><th>Secondary</th><th>Note</th></tr></thead>
+    <tbody>${cases || "<tr><td colspan='5'>No cases logged.</td></tr>"}</tbody>
   </table>
   <h2>Reflection and next steps</h2>
   <p><strong>What the data showed:</strong> ${escapeHtml(report.reflection.dataShowed)}</p>
   <p><strong>What worked and challenges:</strong> ${escapeHtml(report.reflection.workedAndChallenges)}</p>
   <p><strong>Sustainability and next cycle:</strong> ${escapeHtml(report.reflection.sustainAndNext)}</p>
+  <p><strong>How findings were shared with the team:</strong> ${escapeHtml(report.teamSharing)}</p>
+  <p><strong>Good practice maintained / follow-up:</strong> ${escapeHtml(report.practiceMaintained)}</p>
   <footer>${escapeHtml(report.footer)}</footer>
 </body>
 </html>`;

@@ -35,9 +35,9 @@ import {
 } from "@/lib/store/appraisals";
 import {
   createQiaProject,
-  deleteQiaProject,
   listQiaProjects,
 } from "@/lib/store/qia";
+import { deleteQiaProjectRemote } from "@/lib/qiaApi";
 import { QIA_STATUS_LABELS, QIA_TEMPLATES, type QiaProject, type QiaTemplate } from "@umbil/shared";
 import { TEACHING_ACTIVITY_TYPES } from "@/lib/teachingQuestions";
 import { getCPD } from "@/lib/store/cpd";
@@ -77,6 +77,7 @@ const PortfolioScreen = () => {
   const [qiaTemplate, setQiaTemplate] = useState<QiaTemplate>(QIA_TEMPLATES[0]);
   const [qiaProblem, setQiaProblem] = useState("");
   const [qiaAim, setQiaAim] = useState("");
+  const [qiaTitle, setQiaTitle] = useState("Custom QIA");
   const [cpdTags, setCpdTags] = useState<string[]>([]);
 
   const [title, setTitle] = useState("");
@@ -177,7 +178,7 @@ const PortfolioScreen = () => {
     }
     setCreating(true);
     const { data, error } = await createQiaProject({
-      title: qiaTemplate.key === "custom" ? "Custom QIA" : qiaTemplate.title,
+      title: qiaTemplate.key === "custom" ? qiaTitle.trim() || "Custom QIA" : qiaTemplate.title,
       template_key: qiaTemplate.key,
       role_label: qiaTemplate.roleLabel || null,
       problem: qiaTemplate.key === "custom" ? qiaProblem : qiaTemplate.problem,
@@ -865,13 +866,17 @@ const PortfolioScreen = () => {
                       </Pressable>
                       <Pressable
                         onPress={() => {
-                          Alert.alert("Delete this QIA?", "This will delete the project and all logged cases.", [
+                          Alert.alert("Delete this QIA?", "This will delete the project, logged cases, and any anonymised impact share.", [
                             { text: "Cancel", style: "cancel" },
                             {
                               text: "Delete",
                               style: "destructive",
                               onPress: () => {
-                                void deleteQiaProject(project.id).then(load);
+                                void deleteQiaProjectRemote(project.id)
+                                  .then(load)
+                                  .catch((error: unknown) => {
+                                    Alert.alert(error instanceof Error ? error.message : "Could not delete this QIA.");
+                                  });
                               },
                             },
                           ]);
@@ -916,6 +921,14 @@ const PortfolioScreen = () => {
             ))}
             {qiaTemplate.key === "custom" ? (
               <>
+                <Text style={styles.label}>Project title</Text>
+                <TextInput
+                  style={styles.input}
+                  value={qiaTitle}
+                  onChangeText={setQiaTitle}
+                  placeholder="Custom QIA"
+                  placeholderTextColor={colors.textMuted}
+                />
                 <Text style={styles.label}>Describe the problem in 1–2 sentences</Text>
                 <TextInput
                   style={styles.input}

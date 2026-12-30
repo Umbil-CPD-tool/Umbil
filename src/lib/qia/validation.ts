@@ -23,6 +23,11 @@ export const metricConfigSchema = z.object({
   secondaryLabel: clipped(80).optional(),
   categoryLabel: clipped(80).optional(),
   lowerIsBetter: z.boolean(),
+  measurableOutcomes: clipped(MAX_QIA_TEXT).optional(),
+  dataCollectionSchema: clipped(MAX_QIA_TEXT).optional(),
+  aiAssisted: z.boolean().optional(),
+  teamSharing: clipped(MAX_QIA_TEXT).optional(),
+  practiceMaintained: clipped(MAX_QIA_TEXT).optional(),
 });
 
 export const interventionSchema = z.object({

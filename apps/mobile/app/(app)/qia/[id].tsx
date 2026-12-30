@@ -4,16 +4,21 @@ import {
   QIA_STATUS_LABELS,
   QIA_STEP_GUIDES,
   buildQiaReport,
-  canExportQiaReport,
-  canUseQiaAi,
   compareCycles,
+  comparisonTableRows,
+  displayMetricValue,
+  formatMetricStat,
+  QIA_IMPACT_MIN_CYCLE_N,
+  QIA_PII_WARNING,
+  runningHeadline,
+  textLooksIdentifiable,
+  validateQiaEntryInput,
   deriveQiaStatus,
   formatPercent,
   formatStat,
   formatStopwatch,
   isUmbilImpactTemplate,
   qiaReportToHtml,
-  runningMean,
   secondsToMinutes,
   valuesForCycle,
   type QiaCycle,
@@ -47,7 +52,6 @@ import {
   saveQiaEntry,
   updateQiaProject,
 } from "@/lib/store/qia";
-import { showProLimitAlert } from "@/lib/proLimitAlert";
 import { useTheme } from "@/providers/ThemeProvider";
 import { radii, spacing, type ColorPalette } from "@/theme/colors";
 import { fonts } from "@/theme/typography";
@@ -72,7 +76,7 @@ const QiaWorkspaceScreen = () => {
   const [project, setProject] = useState<QiaProject | null>(null);
   const [entries, setEntries] = useState<QiaEntry[]>([]);
   const [step, setStep] = useState(1);
-  const [isPro, setIsPro] = useState(false);
+  const [cpdMinutes, setCpdMinutes] = useState(30);
   const [clinicianName, setClinicianName] = useState("Clinician");
   const [coachText, setCoachText] = useState("");
   const [summaryText, setSummaryText] = useState("");
@@ -90,7 +94,6 @@ const QiaWorkspaceScreen = () => {
     setEntries(result.entries);
     setStep(result.project.current_step || 1);
     const profile = await getMyProfile();
-    setIsPro(!!profile?.is_pro || profile?.subscription_status === "active");
     if (profile?.full_name) setClinicianName(profile.full_name);
     setLoading(false);
   }, [id]);
@@ -111,7 +114,7 @@ const QiaWorkspaceScreen = () => {
       entries,
       intervention: merged.intervention_details,
       reflection: merged.reflection,
-      markedComplete: merged.status === "completed",
+      markedComplete: patch.status === "completed",
     });
     const { error } = await updateQiaProject(project.id, {
       title: merged.title,
@@ -197,7 +200,11 @@ const QiaWorkspaceScreen = () => {
             {QIA_METRIC_TYPES.map((type) => (
               <Pressable
                 key={type}
-                onPress={() =>
+                onPress={() => {
+                  if (entries.length > 0) {
+                    Alert.alert("Metric locked", "Metric type is locked after cases are logged so Cycle 1 and Cycle 2 stay comparable.");
+                    return;
+                  }
                   setProject({
                     ...project,
                     metric_config: {
@@ -206,8 +213,8 @@ const QiaWorkspaceScreen = () => {
                       unit: type === "duration" ? "minutes" : type === "compliance" ? "%" : type === "score" ? "score" : "count",
                       lowerIsBetter: type === "duration",
                     },
-                  })
-                }
+                  });
+                }}
                 style={[styles.choice, project.metric_config.type === type && styles.choiceActive]}
               >
                 <Text style={styles.body}>{QIA_METRIC_LABELS[type as QiaMetricType]}</Text>
@@ -223,10 +230,6 @@ const QiaWorkspaceScreen = () => {
             <Pressable
               style={styles.outlineBtn}
               onPress={async () => {
-                if (!canUseQiaAi(isPro)) {
-                  showProLimitAlert("AI QIA coaching is included with Umbil Pro.");
-                  return;
-                }
                 setBusy(true);
                 try {
                   const json = await callQiaCoach({
@@ -333,9 +336,9 @@ const QiaWorkspaceScreen = () => {
             {entries.some((entry) => entry.cycle === "post") ? (
               <View style={styles.guide}>
                 <Text style={styles.body}>
-                  Cycle 2 running average: {formatStat(runningMean(valuesForCycle(entries, "post")))} {project.metric_config.unit}
+                  Cycle 2 running {project.metric_config.type === "duration" ? "median" : "average"}: {formatMetricStat(runningHeadline(valuesForCycle(entries, "post"), project.metric_config.type), project.metric_config.type)} {project.metric_config.unit}
                   {" · "}
-                  Cycle 1 baseline average: {formatStat(runningMean(valuesForCycle(entries, "baseline")))} {project.metric_config.unit}
+                  Cycle 1 baseline {project.metric_config.type === "duration" ? "median" : "average"}: {formatMetricStat(runningHeadline(valuesForCycle(entries, "baseline"), project.metric_config.type), project.metric_config.type)} {project.metric_config.unit}
                 </Text>
               </View>
             ) : null}
@@ -354,22 +357,22 @@ const QiaWorkspaceScreen = () => {
         {step === 5 && (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Cycle 1 vs Cycle 2</Text>
-            <Text style={styles.body}>n: {comparison.baseline.n} → {comparison.post.n}</Text>
-            <Text style={styles.body}>Mean: {formatStat(comparison.baseline.mean)} → {formatStat(comparison.post.mean)}</Text>
-            <Text style={styles.body}>Median: {formatStat(comparison.baseline.median)} → {formatStat(comparison.post.median)}</Text>
-            <Text style={styles.body}>Min: {formatStat(comparison.baseline.min)} → {formatStat(comparison.post.min)}</Text>
-            <Text style={styles.body}>Max: {formatStat(comparison.baseline.max)} → {formatStat(comparison.post.max)}</Text>
+            {comparisonTableRows(comparison, project.metric_config).map((row) => (
+              <Text key={row.label} style={styles.body}>
+                {row.label}: {row.baseline} → {row.post}
+              </Text>
+            ))}
             <Text style={styles.body}>
-              Absolute change {formatStat(comparison.absoluteChange)} {project.metric_config.unit}. Percentage change {formatPercent(comparison.percentChange)}.
+              {comparison.headlineLabel} change {formatStat(comparison.absoluteChange)} {project.metric_config.type === "compliance" ? "percentage points" : project.metric_config.unit}. Percentage change {formatPercent(comparison.percentChange)}.
             </Text>
             <Text style={styles.meta}>{comparison.sampleNote}</Text>
-            <Bar label="Cycle 1" value={comparison.baseline.mean} max={Math.max(comparison.baseline.mean ?? 0, comparison.post.mean ?? 0, 0.01)} colors={colors} />
-            <Bar label="Cycle 2" value={comparison.post.mean} max={Math.max(comparison.baseline.mean ?? 0, comparison.post.mean ?? 0, 0.01)} colors={colors} />
+            <Bar label={`Cycle 1 ${comparison.headlineLabel.toLowerCase()}`} value={displayMetricValue(comparison.baselineHeadline, project.metric_config.type)} max={Math.max(displayMetricValue(comparison.baselineHeadline, project.metric_config.type) ?? 0, displayMetricValue(comparison.postHeadline, project.metric_config.type) ?? 0, 0.01)} colors={colors} />
+            <Bar label={`Cycle 2 ${comparison.headlineLabel.toLowerCase()}`} value={displayMetricValue(comparison.postHeadline, project.metric_config.type)} max={Math.max(displayMetricValue(comparison.baselineHeadline, project.metric_config.type) ?? 0, displayMetricValue(comparison.postHeadline, project.metric_config.type) ?? 0, 0.01)} colors={colors} />
             <Pressable
               style={styles.outlineBtn}
               onPress={async () => {
-                if (!canUseQiaAi(isPro)) {
-                  showProLimitAlert("AI QIA coaching is included with Umbil Pro.");
+                if (comparison.baseline.n === 0 || comparison.post.n === 0) {
+                  Alert.alert("Log cases first", "Log at least one case in both cycles before requesting a data summary.");
                   return;
                 }
                 try {
@@ -391,13 +394,14 @@ const QiaWorkspaceScreen = () => {
 
         {step === 6 && (
           <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Results recap</Text>
+            <Text style={styles.meta}>{project.smart_aim || "No SMART aim recorded yet."}</Text>
+            <Text style={styles.body}>
+              Cycle 1 {comparison.headlineLabel.toLowerCase()} {formatMetricStat(comparison.baselineHeadline, project.metric_config.type)} · Cycle 2 {formatMetricStat(comparison.postHeadline, project.metric_config.type)} · {formatPercent(comparison.percentChange)}
+            </Text>
             <Pressable
               style={styles.outlineBtn}
               onPress={async () => {
-                if (!canUseQiaAi(isPro)) {
-                  showProLimitAlert("AI QIA coaching is included with Umbil Pro.");
-                  return;
-                }
                 try {
                   const json = await callQiaCoach({
                     mode: "reflection_questions",
@@ -435,10 +439,6 @@ const QiaWorkspaceScreen = () => {
                 <Pressable
                   onPress={async () => {
                     if (!project.reflection[field].trim()) return;
-                    if (!canUseQiaAi(isPro)) {
-                      showProLimitAlert("AI QIA coaching is included with Umbil Pro.");
-                      return;
-                    }
                     try {
                       const json = await callQiaCoach({
                         mode: "polish_wording",
@@ -468,12 +468,6 @@ const QiaWorkspaceScreen = () => {
 
         {step === 7 && (
           <View style={styles.card}>
-            {!canExportQiaReport(isPro) ? (
-              <Pressable style={styles.primaryBtn} onPress={() => router.push("/(app)/pro")}>
-                <Text style={styles.primaryBtnText}>Upgrade to Pro to export the PDF</Text>
-              </Pressable>
-            ) : (
-              <>
                 <Pressable
                   style={styles.primaryBtn}
                   onPress={async () => {
@@ -497,6 +491,12 @@ const QiaWorkspaceScreen = () => {
                 </Pressable>
                 <Pressable
                   style={styles.outlineBtn}
+                  onPress={() => setCpdMinutes(cpdMinutes === 30 ? 60 : cpdMinutes === 60 ? 90 : 30)}
+                >
+                  <Text style={styles.outlineBtnText}>CPD minutes: {cpdMinutes}</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.outlineBtn}
                   onPress={async () => {
                     const { error } = await addCPD({
                       timestamp: new Date().toISOString(),
@@ -510,15 +510,13 @@ const QiaWorkspaceScreen = () => {
                         .filter(Boolean)
                         .join("\n\n"),
                       tags: ["QIA", "PDSA", "Appraisal", "Domain 2"],
-                      duration: 30,
+                      duration: cpdMinutes,
                     });
                     Alert.alert(error ? error.message : "Saved to Learning Log.");
                   }}
                 >
                   <Text style={styles.outlineBtnText}>Save to Learning Log</Text>
                 </Pressable>
-              </>
-            )}
 
             {isUmbilImpactTemplate(project.template_key) ? (
               <View style={styles.consent}>
@@ -529,6 +527,10 @@ const QiaWorkspaceScreen = () => {
                 <Pressable
                   style={styles.outlineBtn}
                   onPress={async () => {
+                    if (!project.consent_shared && (comparison.baseline.n < QIA_IMPACT_MIN_CYCLE_N || comparison.post.n < QIA_IMPACT_MIN_CYCLE_N)) {
+                      Alert.alert("Keep logging", `Share anonymised metrics after at least ${QIA_IMPACT_MIN_CYCLE_N} cases in each cycle.`);
+                      return;
+                    }
                     try {
                       await setQiaConsent(project.id, !project.consent_shared);
                       await load();
@@ -571,6 +573,7 @@ const EntryStep = ({
   const [secondary, setSecondary] = useState("");
   const [category, setCategory] = useState("");
   const [note, setNote] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);
   const startedAt = useRef<number | null>(null);
@@ -587,18 +590,42 @@ const EntryStep = ({
 
   const logCase = async () => {
     const numeric = Number(value);
-    if (!Number.isFinite(numeric) || numeric < 0) {
-      Alert.alert("Enter a valid measure of 0 or more.");
+    const secondaryValue = secondary.trim() ? Number(secondary) : null;
+    const validationError = validateQiaEntryInput({
+      value_numeric: numeric,
+      secondary_value: secondaryValue,
+      metric_type: project.metric_config.type,
+    });
+    if (validationError) {
+      Alert.alert(validationError);
       return;
     }
+    if (textLooksIdentifiable(note) || textLooksIdentifiable(category)) {
+      Alert.alert(
+        "Check this case",
+        "This note or category looks like it may contain a name, date of birth, email, or NHS/CHI number. Save only if it is fully anonymised.",
+        [
+          { text: "Edit", style: "cancel" },
+          { text: "Save anyway", onPress: () => void persistCase(numeric, secondaryValue) },
+        ]
+      );
+      return;
+    }
+    await persistCase(numeric, secondaryValue);
+  };
+
+  const persistCase = async (numeric: number, secondaryValue: number | null) => {
+    const editing = cycleEntries.find((entry) => entry.id === editingId);
     const nextCase =
+      editing?.case_number ??
       Math.max(0, ...cycleEntries.map((entry) => entry.case_number)) + 1;
     const { error } = await saveQiaEntry({
+      id: editingId ?? undefined,
       project_id: project.id,
       cycle,
       case_number: nextCase,
       value_numeric: numeric,
-      secondary_value: secondary.trim() ? Number(secondary) : null,
+      secondary_value: secondaryValue,
       category_label: category.trim() || null,
       note: note.trim() || null,
     });
@@ -610,13 +637,14 @@ const EntryStep = ({
     setSecondary("");
     setCategory("");
     setNote("");
+    setEditingId(null);
     await onChanged();
   };
 
   return (
     <View style={styles.card}>
       <Text style={styles.banner}>
-        Do not enter any patient-identifiable data (no names, DOBs, NHS/CHI numbers, or specific dates of birth).
+        {QIA_PII_WARNING}
       </Text>
       <Text style={styles.meta}>
         {cycleEntries.length} / {project.target_sample_size} {cycle === "baseline" ? "baseline" : "post-intervention"} cases logged
@@ -659,9 +687,26 @@ const EntryStep = ({
         </View>
       ) : null}
       <Text style={styles.label}>
-        Case #{cycleEntries.length + 1} · {project.metric_config.primaryLabel}
+        Case #{editingId ? cycleEntries.find((entry) => entry.id === editingId)?.case_number : cycleEntries.length + 1} · {project.metric_config.primaryLabel} ({project.metric_config.unit})
       </Text>
-      <TextInput style={styles.input} keyboardType="decimal-pad" value={value} onChangeText={setValue} />
+      {project.metric_config.type === "compliance" ? (
+        <View style={styles.row}>
+          <Pressable style={[styles.choice, value === "1" && styles.choiceActive]} onPress={() => setValue("1")}>
+            <Text style={styles.body}>Yes</Text>
+          </Pressable>
+          <Pressable style={[styles.choice, value === "0" && styles.choiceActive]} onPress={() => setValue("0")}>
+            <Text style={styles.body}>No</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <TextInput
+          style={styles.input}
+          keyboardType="decimal-pad"
+          value={value}
+          onChangeText={setValue}
+          placeholder={project.metric_config.type === "duration" ? "e.g. 4.5" : undefined}
+        />
+      )}
       {project.metric_config.secondaryLabel ? (
         <>
           <Text style={styles.label}>{project.metric_config.secondaryLabel}</Text>
@@ -677,13 +722,24 @@ const EntryStep = ({
       <Text style={styles.label}>Brief anonymised note (optional)</Text>
       <TextInput style={styles.input} value={note} onChangeText={setNote} />
       <Pressable style={styles.primaryBtn} onPress={() => void logCase()}>
-        <Text style={styles.primaryBtnText}>Log case</Text>
+        <Text style={styles.primaryBtnText}>{editingId ? "Update case" : "Log case"}</Text>
       </Pressable>
       {cycleEntries.map((entry) => (
         <View key={entry.id} style={styles.entryRow}>
           <Text style={styles.body}>
-            Case #{entry.case_number}: {formatStat(Number(entry.value_numeric))} {project.metric_config.unit}
+            Case #{entry.case_number}: {project.metric_config.type === "compliance" ? (Number(entry.value_numeric) === 1 ? "Yes" : "No") : `${formatMetricStat(Number(entry.value_numeric), project.metric_config.type)} ${project.metric_config.unit}`}
           </Text>
+          <Pressable
+            onPress={() => {
+              setEditingId(entry.id);
+              setValue(String(entry.value_numeric));
+              setSecondary(entry.secondary_value == null ? "" : String(entry.secondary_value));
+              setCategory(entry.category_label ?? "");
+              setNote(entry.note ?? "");
+            }}
+          >
+            <Text style={styles.link}>Edit</Text>
+          </Pressable>
           <Pressable
             onPress={() => {
               Alert.alert("Delete this case?", "", [
@@ -702,8 +758,8 @@ const EntryStep = ({
           </Pressable>
         </View>
       ))}
-      <Pressable style={styles.primaryBtn} onPress={onContinue}>
-        <Text style={styles.primaryBtnText}>Continue</Text>
+      <Pressable style={styles.outlineBtn} onPress={onContinue}>
+        <Text style={styles.outlineBtnText}>Continue</Text>
       </Pressable>
     </View>
   );

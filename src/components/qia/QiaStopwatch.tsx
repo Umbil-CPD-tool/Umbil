@@ -56,17 +56,17 @@ export const QiaStopwatch = ({ onUseTime }: QiaStopwatchProps) => {
       <p className="text-3xl font-bold text-[var(--umbil-text)] tabular-nums mb-3">
         {formatStopwatch(elapsed)}
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {!running ? (
-          <button type="button" onClick={start} className="btn btn--primary flex items-center gap-1 text-sm">
+          <button type="button" onClick={start} className="btn btn--primary inline-flex flex-row items-center gap-2 text-sm">
             <Play size={14} /> Start
           </button>
         ) : (
-          <button type="button" onClick={pause} className="btn btn--outline flex items-center gap-1 text-sm">
+          <button type="button" onClick={pause} className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm">
             <Pause size={14} /> Pause
           </button>
         )}
-        <button type="button" onClick={stop} className="btn btn--outline flex items-center gap-1 text-sm">
+        <button type="button" onClick={stop} className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm">
           <Square size={14} /> Stop
         </button>
         <button

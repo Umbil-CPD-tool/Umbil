@@ -40,7 +40,10 @@ export const deriveQiaStatus = (input: {
   const baselineCount = input.entries.filter((entry) => entry.cycle === "baseline").length;
   const postCount = input.entries.filter((entry) => entry.cycle === "post").length;
 
-  if (input.markedComplete || (reflectionHasContent(input.reflection) && postCount > 0)) {
+  if (
+    (input.markedComplete && reflectionHasContent(input.reflection) && postCount > 0) ||
+    (reflectionHasContent(input.reflection) && postCount > 0)
+  ) {
     return "completed";
   }
   if (postCount > 0) return "remeasurement";

@@ -6,17 +6,19 @@ type QiaComparisonChartProps = {
   baselineMean: number | null;
   postMean: number | null;
   unit: string;
+  label?: string;
 };
 
 export const QiaComparisonChart = ({
   baselineMean,
   postMean,
   unit,
+  label = "Mean",
 }: QiaComparisonChartProps) => {
   const maxBar = Math.max(baselineMean ?? 0, postMean ?? 0, 0.01);
   const rows = [
-    { label: "Cycle 1 baseline", value: baselineMean },
-    { label: "Cycle 2 re-measurement", value: postMean },
+    { label: `Cycle 1 baseline (${label.toLowerCase()})`, value: baselineMean },
+    { label: `Cycle 2 re-measurement (${label.toLowerCase()})`, value: postMean },
   ];
 
   return (

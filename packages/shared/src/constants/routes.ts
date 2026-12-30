@@ -40,6 +40,7 @@ export const API_PATHS = {
   funnel: "/api/analytics/funnel",
   qiaCoach: "/api/qia/coach",
   qiaConsent: "/api/qia/consent",
+  qiaDelete: "/api/qia/delete",
 } as const;
 
 export const APP_SCHEME = "umbil";

@@ -50,6 +50,11 @@ export type QiaMetricConfig = {
   secondaryLabel?: string;
   categoryLabel?: string;
   lowerIsBetter: boolean;
+  measurableOutcomes?: string;
+  dataCollectionSchema?: string;
+  aiAssisted?: boolean;
+  teamSharing?: string;
+  practiceMaintained?: string;
 };
 
 export type QiaInterventionDetails = {

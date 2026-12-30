@@ -10,7 +10,7 @@ import { QIA_TEMPLATES } from "@/lib/qia/templates";
 import { canStartQiaTemplate } from "@/lib/qia/gating";
 import { QIA_STATUS_LABELS, type QiaProject, type QiaTemplate } from "@/lib/qia/types";
 import { normalizeProject } from "@/lib/qia/normalize";
-import { qiaAuthHeaders } from "@/lib/qia/client";
+import { deleteQiaProject, qiaAuthHeaders } from "@/lib/qia/client";
 import { createProjectSchema, parseOrError } from "@/lib/qia/validation";
 
 export const QiaDashboard = ({
@@ -83,12 +83,6 @@ export const QiaDashboard = ({
       alert("Describe the problem in one or two sentences first.");
       return;
     }
-    if (!isPro) {
-      if (window.confirm("AI QIA coaching is included with Umbil Pro. Open plans?")) {
-        router.push("/pro");
-      }
-      return;
-    }
     setAiBusy(true);
     try {
       const response = await fetch("/api/qia/coach", {
@@ -98,7 +92,7 @@ export const QiaDashboard = ({
       });
       const json = await response.json();
       if (!response.ok) {
-        alert(json.error === "LIMIT_REACHED" ? "Upgrade to Pro to use the AI QIA coach." : json.error || "Could not draft a plan.");
+        alert(json.error || "Could not draft a plan.");
         return;
       }
       setCustomAim(json.smartAim || "");
@@ -121,16 +115,17 @@ export const QiaDashboard = ({
       alert("Describe the problem in one or two sentences before creating a custom QIA.");
       return;
     }
-    const customAimText = [customAim, customOutcomes && `Outcomes: ${customOutcomes}`, customSchema && `Data collection: ${customSchema}`]
-      .filter(Boolean)
-      .join("\n\n");
     const payload = {
       title: selected.key === "custom" ? customTitle.trim() || "Custom QIA" : selected.title,
       template_key: selected.key,
       role_label: selected.roleLabel || null,
       problem: selected.key === "custom" ? problemDraft : selected.problem,
-      smart_aim: selected.key === "custom" ? customAimText : selected.smartAim,
-      metric_config: selected.metricConfig,
+      smart_aim: selected.key === "custom" ? customAim : selected.smartAim,
+      metric_config: {
+        ...selected.metricConfig,
+        measurableOutcomes: selected.key === "custom" ? customOutcomes : undefined,
+        dataCollectionSchema: selected.key === "custom" ? customSchema : undefined,
+      },
       target_sample_size: selected.targetSampleSize,
     };
     const parsed = parseOrError(createProjectSchema, payload);
@@ -172,13 +167,13 @@ export const QiaDashboard = ({
   };
 
   const deleteProject = async (id: string) => {
-    if (!window.confirm("Delete this QIA and all of its logged cases?")) return;
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-    const { error } = await supabase.from("qia_projects").delete().eq("id", id).eq("user_id", user.id);
-    if (!error) setProjects((current) => current.filter((project) => project.id !== id));
+    if (!window.confirm("Delete this QIA, its logged cases, and any anonymised impact share?")) return;
+    const { error } = await deleteQiaProject(id);
+    if (error) {
+      alert(error);
+      return;
+    }
+    setProjects((current) => current.filter((project) => project.id !== id));
   };
 
   return (
@@ -278,11 +273,14 @@ export const QiaDashboard = ({
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-[var(--umbil-surface)] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl">
+          <div className="bg-[var(--umbil-surface)] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-xl flex flex-col">
+            <div className="p-6 pb-3 border-b border-[var(--umbil-divider)]">
             <h2 className="text-xl font-bold text-[var(--umbil-text)] mb-2">Start New QIA</h2>
-            <p className="text-sm text-[var(--umbil-muted)] mb-4">
+            <p className="text-sm text-[var(--umbil-muted)]">
               Choose a ready-made project if you want the aim and measures filled in. Choose Custom if you already know the local problem you want to improve.
             </p>
+            </div>
+            <div className="p-6 overflow-y-auto">
             <div className="space-y-3 mb-5">
               {QIA_TEMPLATES.map((template) => (
                 <button
@@ -339,12 +337,12 @@ export const QiaDashboard = ({
                   type="button"
                   onClick={() => void draftWithAi()}
                   disabled={aiBusy}
-                  className="btn btn--outline flex items-center gap-2 text-sm"
+                  className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm"
                 >
                   <Sparkles size={16} /> {aiBusy ? "Drafting…" : "AI-guided draft"}
                 </button>
                 <p className="text-xs text-[var(--umbil-muted)]">
-                  You can write the aim yourself, or use the AI draft on Pro. Everything stays editable.
+                  You can write the aim yourself, or use the AI draft. Everything stays editable.
                 </p>
                 {(customAim || selected.key === "custom") && (
                   <>
@@ -380,7 +378,8 @@ export const QiaDashboard = ({
               </div>
             )}
 
-            <div className="flex justify-end gap-2">
+            </div>
+            <div className="flex justify-end gap-2 p-4 border-t border-[var(--umbil-divider)]">
               <button type="button" onClick={() => setModalOpen(false)} className="btn btn--outline">
                 Cancel
               </button>

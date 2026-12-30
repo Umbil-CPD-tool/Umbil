@@ -114,6 +114,7 @@ describe("QIA lifecycle without live services", () => {
     const html = qiaReportToHtml(buildQiaReport({ project, entries, clinicianName: "Alex Example" }));
     assert.match(html, /Quality Improvement Activity Report/);
     assert.match(html, /2.00/);
+    assert.match(html, /Optional AI coaching/);
 
     const shared = buildAnonymisedImpactPayload(project, entries);
     assert.ok(shared);

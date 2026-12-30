@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateText } from "ai";
+import { z } from "zod";
 import { createTogetherAI } from "@ai-sdk/togetherai";
 import { supabase } from "@/lib/supabase";
 import { supabaseService } from "@/lib/supabaseService";
 import { CORS_HEADERS, corsPreflight } from "@/lib/cors";
-import { settleAccess } from "@/lib/billing/complimentary";
-import { ensureStudentPro } from "@/lib/studentPro";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { redactClinicalIdentifiers } from "@umbil/shared";
-import { canUseQiaAi } from "@/lib/qia/gating";
 import {
   fallbackDataSummary,
   fallbackDraftPlan,
@@ -50,6 +49,16 @@ const extractJson = (text: string): unknown => {
   }
 };
 
+const coachJsonSchema = z.object({
+  smartAim: z.string().optional(),
+  measurableOutcomes: z.string().optional(),
+  dataCollectionSchema: z.string().optional(),
+  critique: z.string().optional(),
+  summary: z.string().optional(),
+  questions: z.array(z.string()).optional(),
+  polished: z.string().optional(),
+});
+
 export async function POST(req: NextRequest) {
   const userId = await getUserId(req);
   if (!userId) {
@@ -75,10 +84,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error }, { status: 400, headers: CORS_HEADERS });
   }
 
-  const settled = await settleAccess(userId);
-  const isPro = await ensureStudentPro(userId, settled.email, settled.is_pro);
-  if (!canUseQiaAi(isPro)) {
-    return NextResponse.json({ error: "LIMIT_REACHED" }, { status: 403, headers: CORS_HEADERS });
+  if (!checkRateLimit(`qia-coach:${userId}`, 40)) {
+    return NextResponse.json(
+      { error: "Too many QIA coach requests. Please wait and try again." },
+      { status: 429, headers: CORS_HEADERS }
+    );
   }
 
   const input = parsed.data;
@@ -88,8 +98,11 @@ export async function POST(req: NextRequest) {
 
   let comparison: CycleComparison | null = input.comparison
     ? {
-        baseline: { n: input.comparison.baselineN, mean: input.comparison.baselineMean, median: null, min: null, max: null },
-        post: { n: input.comparison.postN, mean: input.comparison.postMean, median: null, min: null, max: null },
+        baseline: { n: input.comparison.baselineN, mean: input.comparison.baselineMean, median: input.comparison.baselineMean, min: null, max: null },
+        post: { n: input.comparison.postN, mean: input.comparison.postMean, median: input.comparison.postMean, min: null, max: null },
+        headlineLabel: "Mean",
+        baselineHeadline: input.comparison.baselineMean,
+        postHeadline: input.comparison.postMean,
         absoluteChange:
           input.comparison.baselineMean === null || input.comparison.postMean === null
             ? null
@@ -97,9 +110,11 @@ export async function POST(req: NextRequest) {
         percentChange: input.comparison.percentChange,
         improved: null,
         sampleNote:
-          input.comparison.baselineN < 5 || input.comparison.postN < 5
+          input.comparison.baselineN < 10 || input.comparison.postN < 10
             ? "Sample sizes are small. Treat the change as a local observation, not a statistically significant result."
             : "Both cycles have logged cases.",
+        secondary: null,
+        compliance: null,
       }
     : null;
 
@@ -194,7 +209,9 @@ export async function POST(req: NextRequest) {
       temperature: 0.2,
       maxOutputTokens: 900,
     });
-    const json = extractJson(result.text) as Record<string, unknown> | null;
+    const extracted = extractJson(result.text);
+    const parsedJson = coachJsonSchema.safeParse(extracted);
+    const json = parsedJson.success ? parsedJson.data : null;
     if (!json) {
       return NextResponse.json(fallback(), { headers: CORS_HEADERS });
     }

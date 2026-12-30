@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { QiaStopwatch } from "./QiaStopwatch";
 import type { QiaCycle, QiaEntry, QiaMetricConfig } from "@/lib/qia/types";
-import { formatStat } from "@/lib/qia/stats";
+import { formatMetricStat } from "@/lib/qia/stats";
+import { QIA_PII_WARNING, textLooksIdentifiable } from "@umbil/shared";
 
 type Draft = {
   value: string;
@@ -81,6 +82,12 @@ export const QiaEntryLogger = ({
       alert("Enter a valid secondary score.");
       return;
     }
+    if (textLooksIdentifiable(draft.note) || textLooksIdentifiable(draft.category)) {
+      const proceed = window.confirm(
+        "This note or category looks like it may contain a name, date of birth, email, or NHS/CHI number. Save only if it is fully anonymised."
+      );
+      if (!proceed) return;
+    }
     setSaving(true);
     try {
       await onSave({
@@ -100,7 +107,7 @@ export const QiaEntryLogger = ({
   return (
     <div className="space-y-5">
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        Do not enter any patient-identifiable data (no names, DOBs, NHS/CHI numbers, or specific dates of birth).
+        {QIA_PII_WARNING}
       </div>
 
       <div>
@@ -125,7 +132,7 @@ export const QiaEntryLogger = ({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
           <span className="block font-semibold mb-1">
-            Case #{editingId ? cycleEntries.find((entry) => entry.id === editingId)?.case_number : nextCase} · {metric.primaryLabel}
+            Case #{editingId ? cycleEntries.find((entry) => entry.id === editingId)?.case_number : nextCase} · {metric.primaryLabel} ({metric.unit})
           </span>
           {metric.type === "compliance" ? (
             <select
@@ -144,6 +151,7 @@ export const QiaEntryLogger = ({
               step={metric.type === "duration" ? "0.01" : "1"}
               value={draft.value}
               onChange={(event) => setDraft((current) => ({ ...current, value: event.target.value }))}
+              placeholder={metric.type === "duration" ? "e.g. 4.5" : undefined}
               className="w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2"
             />
           )}
@@ -212,7 +220,7 @@ export const QiaEntryLogger = ({
           >
             <div>
               <p className="font-semibold text-[var(--umbil-text)]">
-                Case #{entry.case_number}: {formatStat(Number(entry.value_numeric))} {metric.unit}
+                Case #{entry.case_number}: {metric.type === "compliance" ? (Number(entry.value_numeric) === 1 ? "Yes" : "No") : `${formatMetricStat(Number(entry.value_numeric), metric.type)} ${metric.unit}`}
               </p>
               <p className="text-xs text-[var(--umbil-muted)]">
                 {[

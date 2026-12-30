@@ -6,9 +6,15 @@ export {
   summariseCycle,
   percentChange,
   valuesForCycle,
+  secondaryValuesForCycle,
   compareCycles,
   formatStat,
+  formatMetricStat,
   formatPercent,
   runningMean,
+  runningHeadline,
+  comparisonTableRows,
+  displayMetricValue,
+  headlineLabelForMetric,
 } from "@umbil/shared";
 export type { CycleStats, CycleComparison } from "@umbil/shared";

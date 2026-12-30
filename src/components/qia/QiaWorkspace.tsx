@@ -3,19 +3,27 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Download, Lock, Printer, Sparkles } from "lucide-react";
+import { ArrowLeft, Download, Printer, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { addCPD } from "@/lib/store";
-import { useUserEmail } from "@/hooks/useUserEmail";
+import { addCPD, addPDP } from "@/lib/store";
 import { getMyProfile } from "@/lib/profile";
 import { QiaEntryLogger } from "./QiaEntryLogger";
 import { QiaComparisonChart } from "./QiaComparisonChart";
 import { qiaAuthHeaders } from "@/lib/qia/client";
-import { canExportQiaReport, canUseQiaAi } from "@/lib/qia/gating";
 import { getQiaTemplate, isUmbilImpactTemplate } from "@/lib/qia/templates";
 import { normalizeEntry, normalizeProject } from "@/lib/qia/normalize";
 import { deriveQiaStatus } from "@/lib/qia/status";
-import { compareCycles, formatPercent, formatStat, runningMean, valuesForCycle } from "@/lib/qia/stats";
+import {
+  comparisonTableRows,
+  compareCycles,
+  displayMetricValue,
+  formatMetricStat,
+  formatPercent,
+  formatStat,
+  runningHeadline,
+  valuesForCycle,
+} from "@/lib/qia/stats";
+import { QIA_IMPACT_MIN_CYCLE_N } from "@/lib/qia/gating";
 import { buildQiaReport, qiaReportToHtml } from "@/lib/qia/report";
 import {
   QIA_METRIC_LABELS,
@@ -31,12 +39,12 @@ import { entrySchema, parseOrError } from "@/lib/qia/validation";
 import { QIA_STEP_GUIDES } from "@umbil/shared";
 
 const STEPS = [
-  "Problem & SMART Aim",
-  "Baseline (Cycle 1)",
-  "Intervention",
-  "Re-measurement (Cycle 2)",
+  "Aim",
+  "Baseline",
+  "Change",
+  "Re-measure",
   "Results",
-  "Reflection",
+  "Reflect",
   "Export",
 ];
 
@@ -44,7 +52,6 @@ export const QiaWorkspace = () => {
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
-  const { isPro } = useUserEmail();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -58,6 +65,7 @@ export const QiaWorkspace = () => {
   const [aiBusy, setAiBusy] = useState(false);
   const [consentBusy, setConsentBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [cpdMinutes, setCpdMinutes] = useState(30);
 
   const load = useCallback(async () => {
     const {
@@ -113,7 +121,7 @@ export const QiaWorkspace = () => {
       entries: nextEntries,
       intervention: merged.intervention_details,
       reflection: merged.reflection,
-      markedComplete: merged.status === "completed",
+      markedComplete: patch.status === "completed",
     });
     setSaving(true);
     const { error } = await supabase
@@ -240,7 +248,7 @@ export const QiaWorkspace = () => {
       entries: nextEntries,
       intervention: project.intervention_details,
       reflection: project.reflection,
-      markedComplete: project.status === "completed",
+      markedComplete: false,
     });
     await supabase
       .from("qia_projects")
@@ -252,10 +260,6 @@ export const QiaWorkspace = () => {
   };
 
   const callCoach = async (mode: string, extra: Record<string, unknown> = {}) => {
-    if (!canUseQiaAi(isPro)) {
-      if (window.confirm("AI QIA coaching is included with Umbil Pro. Open plans?")) router.push("/pro");
-      return null;
-    }
     setAiBusy(true);
     try {
       const response = await fetch("/api/qia/coach", {
@@ -265,8 +269,13 @@ export const QiaWorkspace = () => {
       });
       const json = await response.json();
       if (!response.ok) {
-        alert(json.error === "LIMIT_REACHED" ? "Upgrade to Pro to use the AI QIA coach." : json.error || "AI helper unavailable.");
+        alert(json.error || "AI helper unavailable.");
         return null;
+      }
+      if (!json.fallback && project) {
+        const nextConfig = { ...project.metric_config, aiAssisted: true };
+        setProject({ ...project, metric_config: nextConfig });
+        void persistProject({ metric_config: nextConfig });
       }
       return json;
     } catch (error) {
@@ -300,10 +309,6 @@ export const QiaWorkspace = () => {
 
   const exportPdf = async () => {
     if (!project || !comparison) return;
-    if (!canExportQiaReport(isPro)) {
-      if (window.confirm("The appraisal PDF is included with Umbil Pro. Open plans?")) router.push("/pro");
-      return;
-    }
     setPdfBusy(true);
     try {
       const report = buildQiaReport({ project, entries, clinicianName });
@@ -319,10 +324,6 @@ export const QiaWorkspace = () => {
 
   const printReport = () => {
     if (!project) return;
-    if (!canExportQiaReport(isPro)) {
-      if (window.confirm("The appraisal PDF is included with Umbil Pro. Open plans?")) router.push("/pro");
-      return;
-    }
     const report = buildQiaReport({ project, entries, clinicianName });
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
@@ -351,7 +352,7 @@ export const QiaWorkspace = () => {
         .filter(Boolean)
         .join("\n\n"),
       tags: ["QIA", "PDSA", "Appraisal", "Domain 2"],
-      duration: 30,
+      duration: cpdMinutes,
     });
     if (error) {
       alert(error.message === "LIMIT_REACHED" ? "You've used this month's free learning log." : "Could not save to the Learning Log.");
@@ -368,8 +369,11 @@ export const QiaWorkspace = () => {
     );
   }
 
-  const baselineMean = runningMean(valuesForCycle(entries, "baseline"));
-  const postMean = runningMean(valuesForCycle(entries, "post"));
+  const baselineMean = runningHeadline(valuesForCycle(entries, "baseline"), project.metric_config.type);
+  const postMean = runningHeadline(valuesForCycle(entries, "post"), project.metric_config.type);
+  const resultsReady = comparison.baseline.n > 0 && comparison.post.n > 0;
+  const impactReady =
+    comparison.baseline.n >= QIA_IMPACT_MIN_CYCLE_N && comparison.post.n >= QIA_IMPACT_MIN_CYCLE_N;
   const postCount = entries.filter((entry) => entry.cycle === "post").length;
 
   return (
@@ -395,7 +399,7 @@ export const QiaWorkspace = () => {
           <p className="text-sm text-[var(--umbil-muted)] mt-1">{QIA_STEP_GUIDES[step - 1]?.body}</p>
         </div>
 
-        <div className="flex gap-2 overflow-x-auto mb-8 pb-2">
+        <div className="flex flex-wrap gap-2 mb-8">
           {STEPS.map((label, index) => {
             const number = index + 1;
             return (
@@ -452,11 +456,41 @@ export const QiaWorkspace = () => {
                 className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
               />
             </label>
+            <label className="block text-sm">
+              <span className="font-semibold">Measurable outcomes</span>
+              <textarea
+                value={project.metric_config.measurableOutcomes ?? ""}
+                onChange={(event) =>
+                  setProject({
+                    ...project,
+                    metric_config: { ...project.metric_config, measurableOutcomes: event.target.value },
+                  })
+                }
+                rows={2}
+                className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="font-semibold">Data collection notes</span>
+              <textarea
+                value={project.metric_config.dataCollectionSchema ?? ""}
+                onChange={(event) =>
+                  setProject({
+                    ...project,
+                    metric_config: { ...project.metric_config, dataCollectionSchema: event.target.value },
+                  })
+                }
+                rows={2}
+                className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+              />
+            </label>
             <div className="grid sm:grid-cols-2 gap-3">
               <label className="block text-sm">
                 <span className="font-semibold">Target metric type</span>
                 <select
                   value={project.metric_config.type}
+                  disabled={entries.length > 0}
+                  title={entries.length > 0 ? "Metric type is locked after cases are logged so Cycle 1 and Cycle 2 stay comparable." : undefined}
                   onChange={(event) => {
                     const type = event.target.value as QiaMetricType;
                     setProject({
@@ -476,7 +510,7 @@ export const QiaWorkspace = () => {
                       },
                     });
                   }}
-                  className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+                  className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2 disabled:opacity-60"
                 >
                   {QIA_METRIC_TYPES.map((type) => (
                     <option key={type} value={type}>
@@ -510,7 +544,7 @@ export const QiaWorkspace = () => {
                 });
                 if (json?.critique) setCoachText(json.critique);
               }}
-              className="btn btn--outline flex items-center gap-2 text-sm"
+              className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm"
             >
               <Sparkles size={16} /> AI QIA Coach: Refine Aim & Measures
             </button>
@@ -534,7 +568,7 @@ export const QiaWorkspace = () => {
               onSave={(draft) => saveEntry("baseline", draft)}
               onDelete={deleteEntry}
             />
-            <button type="button" onClick={() => void goToStep(3)} className="btn btn--primary mt-6">
+            <button type="button" onClick={() => void goToStep(3)} className="btn btn--outline mt-6">
               Continue to intervention
             </button>
           </div>
@@ -553,9 +587,9 @@ export const QiaWorkspace = () => {
             <h2 className="text-xl font-bold">Repeat Measurements (Cycle 2)</h2>
             {postCount > 0 && (
               <div className="rounded-xl border border-[var(--umbil-brand-teal)]/20 bg-[var(--umbil-brand-teal)]/5 p-4 text-sm">
-                Cycle 2 running average: <strong>{formatStat(postMean)}</strong> {project.metric_config.unit}
+                Cycle 2 running {project.metric_config.type === "duration" ? "median" : "average"}: <strong>{formatMetricStat(postMean, project.metric_config.type)}</strong> {project.metric_config.unit}
                 {" · "}
-                Cycle 1 baseline average: <strong>{formatStat(baselineMean)}</strong> {project.metric_config.unit}
+                Cycle 1 baseline {project.metric_config.type === "duration" ? "median" : "average"}: <strong>{formatMetricStat(baselineMean, project.metric_config.type)}</strong> {project.metric_config.unit}
               </div>
             )}
             <QiaEntryLogger
@@ -566,7 +600,7 @@ export const QiaWorkspace = () => {
               onSave={(draft) => saveEntry("post", draft)}
               onDelete={deleteEntry}
             />
-            <button type="button" onClick={() => void goToStep(5)} className="btn btn--primary">
+            <button type="button" onClick={() => void goToStep(5)} className="btn btn--outline">
               Continue to results
             </button>
           </div>
@@ -585,44 +619,57 @@ export const QiaWorkspace = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr><td className="py-1">n</td><td>{comparison.baseline.n}</td><td>{comparison.post.n}</td></tr>
-                  <tr><td className="py-1">Mean</td><td>{formatStat(comparison.baseline.mean)}</td><td>{formatStat(comparison.post.mean)}</td></tr>
-                  <tr><td className="py-1">Median</td><td>{formatStat(comparison.baseline.median)}</td><td>{formatStat(comparison.post.median)}</td></tr>
-                  <tr><td className="py-1">Min</td><td>{formatStat(comparison.baseline.min)}</td><td>{formatStat(comparison.post.min)}</td></tr>
-                  <tr><td className="py-1">Max</td><td>{formatStat(comparison.baseline.max)}</td><td>{formatStat(comparison.post.max)}</td></tr>
+                  {comparisonTableRows(comparison, project.metric_config).map((row) => (
+                    <tr key={row.label}>
+                      <td className="py-1">{row.label}</td>
+                      <td>{row.baseline}</td>
+                      <td>{row.post}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
             <p className="text-sm">
-              Absolute change: <strong>{formatStat(comparison.absoluteChange)}</strong> {project.metric_config.unit}.
+              {comparison.headlineLabel} change: <strong>{formatStat(comparison.absoluteChange)}</strong> {project.metric_config.type === "compliance" ? "percentage points" : project.metric_config.unit}.
               Percentage change: <strong>{formatPercent(comparison.percentChange)}</strong>.
+              {comparison.secondary ? (
+                <>
+                  {" "}
+                  {comparison.secondary.label}: <strong>{formatStat(comparison.secondary.baselineMean)}</strong> → <strong>{formatStat(comparison.secondary.postMean)}</strong>.
+                </>
+              ) : null}
             </p>
             <p className="text-sm text-[var(--umbil-muted)]">{comparison.sampleNote}</p>
             <QiaComparisonChart
-              baselineMean={comparison.baseline.mean}
-              postMean={comparison.post.mean}
-              unit={project.metric_config.unit}
+              baselineMean={displayMetricValue(comparison.baselineHeadline, project.metric_config.type)}
+              postMean={displayMetricValue(comparison.postHeadline, project.metric_config.type)}
+              unit={project.metric_config.type === "compliance" ? "%" : project.metric_config.unit}
+              label={comparison.headlineLabel}
             />
             <button
               type="button"
-              disabled={aiBusy}
+              disabled={aiBusy || !resultsReady}
+              title={!resultsReady ? "Log at least one case in both cycles before requesting a data summary." : undefined}
               onClick={async () => {
                 const json = await callCoach("data_summary", {
                   comparison: {
                     baselineN: comparison.baseline.n,
                     postN: comparison.post.n,
-                    baselineMean: comparison.baseline.mean,
-                    postMean: comparison.post.mean,
+                    baselineMean: comparison.baselineHeadline,
+                    postMean: comparison.postHeadline,
                     percentChange: comparison.percentChange,
                     unit: project.metric_config.unit,
                   },
                 });
                 if (json?.summary) setSummaryText(json.summary);
               }}
-              className="btn btn--outline flex items-center gap-2 text-sm"
+              className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm"
             >
               <Sparkles size={16} /> AI Data Summary
             </button>
+            {!resultsReady && (
+              <p className="text-xs text-[var(--umbil-muted)]">Log at least one Cycle 1 case and one Cycle 2 case to summarise the results.</p>
+            )}
             {summaryText && <p className="text-sm bg-[var(--umbil-hover-bg)] rounded-lg p-3">{summaryText}</p>}
             <button type="button" onClick={() => void goToStep(6)} className="btn btn--primary">
               Continue to reflection
@@ -634,6 +681,7 @@ export const QiaWorkspace = () => {
           <ReflectionStep
             project={project}
             setProject={setProject}
+            comparison={comparison}
             questions={questions}
             aiBusy={aiBusy}
             onCoach={async () => {
@@ -657,26 +705,43 @@ export const QiaWorkspace = () => {
           <div className="space-y-5">
             <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6">
               <h2 className="text-xl font-bold mb-2">Export Appraisal PDF</h2>
-              {!canExportQiaReport(isPro) ? (
-                <div className="text-center py-6">
-                  <Lock className="mx-auto mb-3 text-[var(--umbil-brand-teal)]" />
-                  <p className="text-[var(--umbil-muted)] mb-4">
-                    Your QIA data is saved. Upgrade to Umbil Pro to download the appraisal-ready PDF, matching PSQ and MSF reports.
-                  </p>
-                  <button type="button" onClick={() => router.push("/pro")} className="btn btn--primary">
-                    View Pro Plans
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={printReport} className="btn btn--outline flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={printReport} className="btn btn--outline inline-flex flex-row items-center gap-2">
                     <Printer size={16} /> Print
                   </button>
-                  <button type="button" onClick={() => void exportPdf()} disabled={pdfBusy} className="btn btn--primary flex items-center gap-2">
+                  <button type="button" onClick={() => void exportPdf()} disabled={pdfBusy} className="btn btn--primary inline-flex flex-row items-center gap-2">
                     <Download size={16} /> {pdfBusy ? "Preparing PDF…" : "Download PDF"}
                   </button>
+                  <label className="text-sm flex items-center gap-2">
+                    CPD minutes
+                    <select
+                      value={cpdMinutes}
+                      onChange={(event) => setCpdMinutes(Number(event.target.value))}
+                      className="rounded-lg border border-[var(--umbil-divider)] px-2 py-1"
+                    >
+                      <option value={30}>30</option>
+                      <option value={60}>60</option>
+                      <option value={90}>90</option>
+                    </select>
+                  </label>
                   <button type="button" onClick={() => void saveToLog()} className="btn btn--outline">
                     Save to Learning Log
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const { error } = await addPDP({
+                        title: `Follow up QIA: ${project.title}`,
+                        timeline: "3 months",
+                        activities: [
+                          project.reflection.sustainAndNext || "Repeat the same measure and review whether the change has been sustained.",
+                        ],
+                      });
+                      alert(error ? "Could not add a PDP goal." : "Added a PDP follow-up goal.");
+                    }}
+                    className="btn btn--outline"
+                  >
+                    Add PDP follow-up
                   </button>
                   <button
                     type="button"
@@ -686,7 +751,6 @@ export const QiaWorkspace = () => {
                     Mark completed
                   </button>
                 </div>
-              )}
             </div>
 
             {isUmbilImpactTemplate(project.template_key) && (
@@ -695,11 +759,16 @@ export const QiaWorkspace = () => {
                 <p className="text-sm text-[var(--umbil-muted)] mb-4">
                   Opting in shares only anonymised aggregate metrics (role, sample size, baseline mean, post-intervention mean, percentage change, and template type). It never shares your name, email, case notes, or free-text reflections. This is optional and is not required to download the PDF.
                 </p>
+                {!impactReady && !project.consent_shared && (
+                  <p className="text-sm text-[var(--umbil-muted)] mb-3">
+                    Sharing unlocks after at least {QIA_IMPACT_MIN_CYCLE_N} cases in Cycle 1 and Cycle 2.
+                  </p>
+                )}
                 <label className="flex items-start gap-3 text-sm">
                   <input
                     type="checkbox"
                     checked={project.consent_shared}
-                    disabled={consentBusy}
+                    disabled={consentBusy || (!impactReady && !project.consent_shared)}
                     onChange={(event) => void toggleConsent(event.target.checked)}
                     className="mt-1"
                   />
@@ -804,6 +873,7 @@ const InterventionStep = ({
 const ReflectionStep = ({
   project,
   setProject,
+  comparison,
   questions,
   aiBusy,
   onCoach,
@@ -812,6 +882,7 @@ const ReflectionStep = ({
 }: {
   project: QiaProject;
   setProject: (project: QiaProject) => void;
+  comparison: NonNullable<ReturnType<typeof compareCycles>>;
   questions: string[];
   aiBusy: boolean;
   onCoach: () => Promise<void>;
@@ -830,7 +901,18 @@ const ReflectionStep = ({
   return (
     <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6 space-y-4">
       <h2 className="text-xl font-bold">Structured Reflection & Sustainability</h2>
-      <button type="button" disabled={aiBusy} onClick={() => void onCoach()} className="btn btn--outline flex items-center gap-2 text-sm">
+      <div className="rounded-xl border border-[var(--umbil-brand-teal)]/20 bg-[var(--umbil-brand-teal)]/5 p-4 text-sm">
+        <p className="font-semibold text-[var(--umbil-text)]">Results recap</p>
+        <p className="text-[var(--umbil-muted)] mt-1">{project.smart_aim || "No SMART aim recorded yet."}</p>
+        <p className="mt-2">
+          Cycle 1 {comparison.headlineLabel.toLowerCase()} {formatMetricStat(comparison.baselineHeadline, project.metric_config.type)} {project.metric_config.unit}
+          {" · "}
+          Cycle 2 {comparison.headlineLabel.toLowerCase()} {formatMetricStat(comparison.postHeadline, project.metric_config.type)} {project.metric_config.unit}
+          {" · "}
+          {formatPercent(comparison.percentChange)}
+        </p>
+      </div>
+      <button type="button" disabled={aiBusy} onClick={() => void onCoach()} className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm">
         <Sparkles size={16} /> AI Reflection Coach
       </button>
       {questions.length > 0 && (
@@ -859,6 +941,34 @@ const ReflectionStep = ({
           </button>
         </label>
       ))}
+      <label className="block text-sm">
+        <span className="font-semibold">How will you share these findings with the practice or team?</span>
+        <textarea
+          value={project.metric_config.teamSharing ?? ""}
+          onChange={(event) =>
+            setProject({
+              ...project,
+              metric_config: { ...project.metric_config, teamSharing: event.target.value },
+            })
+          }
+          rows={3}
+          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+        />
+      </label>
+      <label className="block text-sm">
+        <span className="font-semibold">If Cycle 2 confirms good practice was already maintained, note that here</span>
+        <textarea
+          value={project.metric_config.practiceMaintained ?? ""}
+          onChange={(event) =>
+            setProject({
+              ...project,
+              metric_config: { ...project.metric_config, practiceMaintained: event.target.value },
+            })
+          }
+          rows={3}
+          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+        />
+      </label>
       <button type="button" onClick={onContinue} className="btn btn--primary">
         Save and continue
       </button>
