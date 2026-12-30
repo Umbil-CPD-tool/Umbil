@@ -10,6 +10,7 @@ export const WEB_PATHS = {
   pdp: "/pdp",
   psq: "/psq",
   qia: "/psq?tab=qia",
+  messRoom: "/mess-room",
   psqAppraisals: "/psq-appraisals",
   msfAppraisals: "/msf-appraisals",
   profile: "/profile",
@@ -41,6 +42,18 @@ export const API_PATHS = {
   qiaCoach: "/api/qia/coach",
   qiaConsent: "/api/qia/consent",
   qiaDelete: "/api/qia/delete",
+  messProfile: "/api/mess-room/profile",
+  messPosts: "/api/mess-room/posts",
+  messComments: "/api/mess-room/comments",
+  messReactions: "/api/mess-room/reactions",
+  messPollsVote: "/api/mess-room/polls/vote",
+  messDirectory: "/api/mess-room/directory",
+  messConnections: "/api/mess-room/connections",
+  messMessages: "/api/mess-room/messages",
+  messActivity: "/api/mess-room/activity",
+  messReports: "/api/mess-room/reports",
+  messPaperLookup: "/api/mess-room/paper-lookup",
+  messAvatar: "/api/mess-room/avatar",
 } as const;
 
 export const APP_SCHEME = "umbil";

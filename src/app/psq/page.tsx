@@ -64,31 +64,31 @@ function AppraisalsHubContent() {
       <div className="flex bg-[var(--umbil-surface)] border border-[var(--umbil-divider)] rounded-xl p-1 mb-8 w-full overflow-x-auto">
         <button
           onClick={() => setActiveTab('tf')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold transition-all duration-200 ${activeTab === 'tf' ? 'bg-[var(--umbil-hover-bg)] text-[var(--umbil-brand-teal)] shadow-sm' : 'text-[var(--umbil-muted)] hover:text-[var(--umbil-text)] hover:bg-gray-50/50'}`}
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold whitespace-nowrap transition-all duration-200 ${activeTab === 'tf' ? 'bg-[var(--umbil-hover-bg)] text-[var(--umbil-brand-teal)] shadow-sm' : 'text-[var(--umbil-muted)] hover:text-[var(--umbil-text)] hover:bg-gray-50/50'}`}
         >
           <GraduationCap size={18} />
-          Teaching
+          My Teaching
         </button>
         <button
           onClick={() => setActiveTab('psq')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold transition-all duration-200 ${activeTab === 'psq' ? 'bg-[var(--umbil-hover-bg)] text-[var(--umbil-brand-teal)] shadow-sm' : 'text-[var(--umbil-muted)] hover:text-[var(--umbil-text)] hover:bg-gray-50/50'}`}
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold whitespace-nowrap transition-all duration-200 ${activeTab === 'psq' ? 'bg-[var(--umbil-hover-bg)] text-[var(--umbil-brand-teal)] shadow-sm' : 'text-[var(--umbil-muted)] hover:text-[var(--umbil-text)] hover:bg-gray-50/50'}`}
         >
           <Users size={18} />
           My PSQ
         </button>
         <button
           onClick={() => setActiveTab('msf')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold transition-all duration-200 ${activeTab === 'msf' ? 'bg-[var(--umbil-hover-bg)] text-[var(--umbil-brand-teal)] shadow-sm' : 'text-[var(--umbil-muted)] hover:text-[var(--umbil-text)] hover:bg-gray-50/50'}`}
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold whitespace-nowrap transition-all duration-200 ${activeTab === 'msf' ? 'bg-[var(--umbil-hover-bg)] text-[var(--umbil-brand-teal)] shadow-sm' : 'text-[var(--umbil-muted)] hover:text-[var(--umbil-text)] hover:bg-gray-50/50'}`}
         >
           <MessageSquare size={18} />
           My MSF
         </button>
         <button
           onClick={() => setActiveTab('qia')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold transition-all duration-200 ${activeTab === 'qia' ? 'bg-[var(--umbil-hover-bg)] text-[var(--umbil-brand-teal)] shadow-sm' : 'text-[var(--umbil-muted)] hover:text-[var(--umbil-text)] hover:bg-gray-50/50'}`}
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold whitespace-nowrap transition-all duration-200 ${activeTab === 'qia' ? 'bg-[var(--umbil-hover-bg)] text-[var(--umbil-brand-teal)] shadow-sm' : 'text-[var(--umbil-muted)] hover:text-[var(--umbil-text)] hover:bg-gray-50/50'}`}
         >
           <ClipboardList size={18} />
-          QIA
+          My QIA
         </button>
       </div>
 
