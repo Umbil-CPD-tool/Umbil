@@ -33,6 +33,16 @@ describe("QIA lifecycle without live services", () => {
     const template = getQiaTemplate("referral_writer");
     assert.equal(template.featured, true);
     assert.equal(template.metricConfig.primaryLabel, "Time per referral");
+    assert.deepEqual(template.categoryQuickChips, ["Routine", "Urgent", "2WW", "Advice & Guidance"]);
+    const queryTemplate = getQiaTemplate("clinical_query");
+    assert.match(queryTemplate.smartAim, /raise mean self-rated confidence/);
+    assert.equal(queryTemplate.categoryPlaceholder.includes("2WW"), false);
+    assert.deepEqual(queryTemplate.categoryQuickChips, [
+      "Prescribing",
+      "NICE / SIGN guideline",
+      "Differential",
+      "Test result",
+    ]);
 
     const baselineMinutes = [90, 120, 150].map((seconds) => secondsToMinutes(seconds));
     assert.deepEqual(baselineMinutes, [1.5, 2, 2.5]);
@@ -113,6 +123,8 @@ describe("QIA lifecycle without live services", () => {
 
     const html = qiaReportToHtml(buildQiaReport({ project, entries, clinicianName: "Alex Example" }));
     assert.match(html, /Quality Improvement Activity Report/);
+    assert.match(html, /Category/);
+    assert.match(html, /routine/);
     assert.match(html, /2.00/);
     assert.match(html, /Optional AI coaching/);
     assert.match(html, /takes responsibility for the veracity/);

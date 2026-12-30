@@ -8,6 +8,7 @@ import {
 import type { QiaEntry, QiaProject } from "./types";
 import { EMPTY_INTERVENTION, EMPTY_REFLECTION } from "./types";
 import { getQiaTemplate } from "./templates";
+import { QIA_IMPACT_CONSENT_VERSION, qiaImpactSyncAction } from "@umbil/shared";
 
 const project = (overrides: Partial<QiaProject> = {}): QiaProject => ({
   id: "proj-1",
@@ -30,7 +31,7 @@ const project = (overrides: Partial<QiaProject> = {}): QiaProject => ({
   },
   consent_shared: true,
   consent_at: "2026-12-25T00:00:00.000Z",
-  consent_version: "2026-12-25",
+  consent_version: "2026-12-30",
   current_step: 7,
   created_at: "2026-12-01T00:00:00.000Z",
   updated_at: "2026-12-25T00:00:00.000Z",
@@ -112,5 +113,17 @@ describe("QIA consent and anonymisation payload", () => {
       entries
     );
     assert.equal(payload?.role_label, null);
+  });
+
+  it("stamps the current consent version on new snapshots", () => {
+    const payload = buildAnonymisedImpactPayload(project(), entries);
+    assert.equal(payload?.consent_version, QIA_IMPACT_CONSENT_VERSION);
+    assert.equal(QIA_IMPACT_CONSENT_VERSION, "2026-12-30");
+  });
+
+  it("resyncs shared impact while both cycles stay at the minimum, otherwise revokes", () => {
+    assert.equal(qiaImpactSyncAction(false, 4, 4, 3), "none");
+    assert.equal(qiaImpactSyncAction(true, 3, 3, 3), "resync");
+    assert.equal(qiaImpactSyncAction(true, 2, 4, 3), "revoke");
   });
 });

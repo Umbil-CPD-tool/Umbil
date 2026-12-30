@@ -94,7 +94,7 @@ Templates:
 
 **Featured Referral Writer template (pre-filled):**
 
-- Role: GP
+- Role: pre-filled from the clinician profile grade when present, otherwise GP
 - Problem: referral letters take longer than they should, and the finished letter is not always complete enough to send without further editing.
 - SMART aim: reduce median time to produce a complete referral letter by 20% within 4 weeks, using 10 consecutive baseline referrals and 10 consecutive referrals after introducing Umbil Referral Writer.
 - Suggested change: introduce Umbil Referral Writer into routine referral workflow.
@@ -113,9 +113,9 @@ Clinicians can jump to any step from the step chips. Progress is saved on the pr
 | Step | Name | What the clinician does |
 |---|---|---|
 | 1 | Aim | Edit title, role, problem, SMART aim, measurable outcomes, data-collection notes, metric type, target sample size. Featured templates pre-fill outcomes and collection notes. Metric type locks after the first logged case. Optional AI: **Refine Aim & Measures**, with a loading label while it runs. |
-| 2 | Baseline | Log cases. Duration metrics show a stopwatch. Secondary 1–5 scores use tap buttons. Referral category has placeholder text and quick chips. Case input shows the unit, for example `(minutes)`. Progress bar vs target n. Zero-PII warning. Continue is an outline button so Log case stays the primary action. |
-| 3 | Change | Record the change, date implemented, people/resources, early barriers. **Use suggested change** fills the template suggestion. Referral Writer template can open Referral Writer and mentions the 7-day Pro trial. |
-| 4 | Re-measure | Log the same measure again. After the first Cycle 2 case, show running headline values for Cycle 2 and Cycle 1. Referral Writer projects can open Referral Writer from this step while timing cases. |
+| 2 | Baseline | Log cases. Duration metrics show a stopwatch. Secondary 1–5 scores use tap buttons. Category placeholders and quick chips are template-specific: referral types for Referral Writer, query types for Clinical Query. Case input shows the unit, for example `(minutes)`. Progress bar vs target n. Zero-PII warning. Continue is an outline button so Log case stays the primary action. |
+| 3 | Change | Record the change, date implemented, people/resources, early barriers. **Use suggested change** fills the template suggestion. Referral Writer projects can open Referral Writer and mention a 7-day Pro trial if eligible, or Pro/Student. Clinical Query projects can open Umbil Ask. |
+| 4 | Re-measure | Log the same measure again. After the first Cycle 2 case, show running headline values for Cycle 2 and Cycle 1. Referral Writer projects can open Referral Writer, and Clinical Query projects can open Umbil Ask, while timing Cycle 2. |
 | 5 | Results | Comparison table, headline change, secondary-score summary, bar chart, sample-size note. AI data summary is disabled until both cycles have at least one case. |
 | 6 | Reflect | Results recap strip, three appraisal prompts, optional team-sharing and good-practice notes. AI reflection questions are disabled until both cycles have a case. Polish is muted until the clinician has typed text. |
 | 7 | Export | Split into Appraisal Report and Portfolio & Status. Print/PDF, Learning Log with 30/60/90 minutes, optional PDP follow-up, mark completed on web. Learning Log and PDP buttons show a saved state after first use. Umbil templates: optional anonymised impact consent after at least 3 cases in each cycle, with live unlock progress. |
@@ -175,7 +175,7 @@ Important methodology facts:
 
 - Featured SMART aims talk about median time; duration results now headline median and still show mean.
 - Categories are stored on case rows and are not used in the cycle comparison.
-- Anonymised impact still stores baseline/post **means** in the `baseline_mean` / `post_mean` columns. For duration projects, `pct_change` follows the median headline.
+- Anonymised impact stores baseline/post **means** and **medians**, the headline metric, and optional secondary score means. For duration projects, `pct_change` follows the median headline. Clinical Query SMART aims now ask for a **mean** self-rated confidence so the balancing score matches the computed secondary mean.
 
 AI data-summary prompt and the in-app sample note both use **n < 10**.
 
@@ -197,9 +197,9 @@ Completed status is no longer sticky. If the clinician later clears reflections,
 
 **Web export (free):**
 
-- Print: opens a new window with HTML report and `window.print()`
+- Print: writes the HTML report into a hidden frame, then opens the browser print dialog
 - Download PDF: `@react-pdf/renderer` via `QiaReportPdf`
-- Save to Learning Log: creates a CPD entry with clinician-chosen 30 / 60 / 90 minutes, tags above, aim as the answer, and the three reflections joined
+- Save to Learning Log: creates a CPD entry with clinician-chosen 30 / 60 / 90 minutes, tags above, aim as the answer, and the three reflections joined. The button stays disabled until at least one Cycle 2 case or reflection field has content.
 - Add PDP follow-up goal
 - Mark completed
 
@@ -218,7 +218,7 @@ Report contents:
 - Measure and intervention fields
 - Cycle comparison table and headline bar chart
 - Secondary score summary when present
-- Anonymised case log (cycle, case number, value, secondary score, note)
+- Anonymised case log (cycle, case number, value, secondary score, category when any case has one, note)
 - Three reflection answers, team sharing, and good-practice / follow-up notes
 - Footer: `Self-logged QI data (no patient-identifiable information). Optional AI coaching/wording assistance used: Yes/No. The clinician authored all reflections and takes responsibility for the veracity of this submission.`
 
@@ -241,12 +241,14 @@ If the clinician opts in, Umbil stores:
 - percentage change for that headline metric
 - optional secondary/balancing score means
 - metric unit
-- consent version (`2026-12-25`)
+- consent version (`2026-12-30`)
 - `source_hash` = HMAC-SHA256 of `userId:projectId` using `QIA_CONSENT_PEPPER` if set, otherwise `SUPABASE_SERVICE_KEY`. Hashing fails closed if neither secret is configured.
 
 It does **not** store user id, email, name, notes, reflections, problem text, or SMART aim in `qia_anonymised_impact`.
 
 Revoking consent deletes the anonymised row and clears consent fields on the project.
+
+If the clinician has already opted in, logging, editing, or deleting a case silently re-syncs the anonymised row while both cycles still have at least 3 cases. If a deletion drops either cycle below 3, sharing is revoked automatically.
 
 Deleting a project calls `POST /api/qia/delete`, which removes the anonymised impact row, entries, and project.
 

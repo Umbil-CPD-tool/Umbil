@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { ClipboardList, Plus, Sparkles, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useUserEmail } from "@/hooks/useUserEmail";
-import { QIA_TEMPLATES } from "@/lib/qia/templates";
+import { QIA_TEMPLATES, qiaRoleLabelFromProfile } from "@/lib/qia/templates";
+import { getMyProfile } from "@/lib/profile";
 import { canStartQiaTemplate } from "@/lib/qia/gating";
 import { QIA_STATUS_LABELS, type QiaProject, type QiaTemplate } from "@/lib/qia/types";
 import { normalizeProject } from "@/lib/qia/normalize";
@@ -118,10 +119,11 @@ export const QiaDashboard = ({
       alert("Describe the problem in one or two sentences before creating a custom QIA.");
       return;
     }
+    const profile = await getMyProfile();
     const payload = {
       title: selected.key === "custom" ? customTitle.trim() || "Custom QIA" : selected.title,
       template_key: selected.key,
-      role_label: selected.roleLabel || null,
+      role_label: qiaRoleLabelFromProfile(profile?.grade, selected.roleLabel),
       problem: selected.key === "custom" ? problemDraft : selected.problem,
       smart_aim: selected.key === "custom" ? customAim : selected.smartAim,
       metric_config: {
@@ -323,7 +325,7 @@ export const QiaDashboard = ({
                 <p><strong>Suggested change:</strong> {selected.suggestedIntervention}</p>
                 {selected.key === "referral_writer" && (
                   <p className="text-[var(--umbil-muted)]">
-                    QIA itself is free. Referral Writer is limited on the free plan (1 draft a month). You can start the 7-day Umbil Pro trial if you want enough Referral Writer runs for Cycle 2.
+                    QIA itself is free. Referral Writer is limited on the free plan (1 draft a month). You can start a 7-day Umbil Pro trial (if eligible) or upgrade to Pro/Student if you want enough Referral Writer runs for Cycle 2.
                   </p>
                 )}
               </div>

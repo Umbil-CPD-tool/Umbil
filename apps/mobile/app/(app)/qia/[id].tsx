@@ -10,6 +10,8 @@ import {
   formatMetricStat,
   QIA_IMPACT_MIN_CYCLE_N,
   QIA_IMPACT_SHARE_COPY,
+  qiaImpactSyncAction,
+  reflectionHasContent,
   QIA_PII_WARNING,
   runningHeadline,
   textLooksIdentifiable,
@@ -20,6 +22,7 @@ import {
   formatStopwatch,
   getQiaTemplate,
   isUmbilImpactTemplate,
+  LEGACY_CLINICAL_QUERY_SMART_AIM,
   qiaReportToHtml,
   secondsToMinutes,
   valuesForCycle,
@@ -92,11 +95,46 @@ const QiaWorkspaceScreen = () => {
       router.replace("/(app)/(drawer)/portfolio?tab=qia");
       return;
     }
-    setProject(result.project);
+    const nextProject = { ...result.project };
+    if (
+      nextProject.template_key === "clinical_query" &&
+      nextProject.smart_aim === LEGACY_CLINICAL_QUERY_SMART_AIM
+    ) {
+      nextProject.smart_aim = getQiaTemplate("clinical_query").smartAim;
+      void updateQiaProject(nextProject.id, { smart_aim: nextProject.smart_aim });
+    }
+    setProject(nextProject);
     setEntries(result.entries);
-    setStep(result.project.current_step || 1);
+    setStep(nextProject.current_step || 1);
     const profile = await getMyProfile();
     if (profile?.full_name) setClinicianName(profile.full_name);
+    if (nextProject.consent_shared) {
+      const action = qiaImpactSyncAction(
+        true,
+        result.entries.filter((entry) => entry.cycle === "baseline").length,
+        result.entries.filter((entry) => entry.cycle === "post").length,
+        QIA_IMPACT_MIN_CYCLE_N
+      );
+      if (action !== "none") {
+        try {
+          await setQiaConsent(nextProject.id, action === "resync");
+          if (action === "revoke") {
+            setProject({
+              ...nextProject,
+              consent_shared: false,
+              consent_at: null,
+              consent_version: null,
+            });
+            Alert.alert(
+              "Impact sharing updated",
+              "Anonymised impact sharing was turned off because a cycle now has fewer than 3 cases."
+            );
+          }
+        } catch {
+          // Keep the workspace usable if the silent refresh fails.
+        }
+      }
+    }
     setLoading(false);
   }, [id]);
 
@@ -275,13 +313,26 @@ const QiaWorkspaceScreen = () => {
             {project.template_key === "referral_writer" ? (
               <>
                 <Text style={styles.meta}>
-                  Referral Writer is limited on the free plan. Start the 7-day Umbil Pro trial if you need enough drafts for Cycle 2.
+                  Referral Writer is limited on the free plan. Start a 7-day Umbil Pro trial (if eligible) or upgrade to Pro/Student if you need enough drafts for Cycle 2.
                 </Text>
                 <Pressable
                   style={styles.outlineBtn}
                   onPress={() => router.push({ pathname: "/(app)/tools", params: { tool: "referral" } })}
                 >
                   <Text style={styles.outlineBtnText}>Open Referral Writer</Text>
+                </Pressable>
+              </>
+            ) : null}
+            {project.template_key === "clinical_query" ? (
+              <>
+                <Text style={styles.meta}>
+                  Open Umbil Ask while you try the structured lookup routine.
+                </Text>
+                <Pressable
+                  style={styles.outlineBtn}
+                  onPress={() => router.push("/(app)/(drawer)/chat")}
+                >
+                  <Text style={styles.outlineBtnText}>Open Umbil Ask</Text>
                 </Pressable>
               </>
             ) : null}
@@ -360,13 +411,24 @@ const QiaWorkspaceScreen = () => {
             {project.template_key === "referral_writer" ? (
               <View style={styles.guide}>
                 <Text style={styles.meta}>
-                  Open Referral Writer while you time Cycle 2. Free accounts get 1 draft a month. Start the 7-day Umbil Pro trial if you need enough runs.
+                  Open Referral Writer while you time Cycle 2. Free accounts get 1 draft a month. Start a 7-day Umbil Pro trial (if eligible) or upgrade to Pro/Student if you need enough runs.
                 </Text>
                 <Pressable
                   style={styles.outlineBtn}
                   onPress={() => router.push({ pathname: "/(app)/tools", params: { tool: "referral" } })}
                 >
                   <Text style={styles.outlineBtnText}>Open Referral Writer</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {project.template_key === "clinical_query" ? (
+              <View style={styles.guide}>
+                <Text style={styles.meta}>Open Umbil Ask while you time Cycle 2 queries.</Text>
+                <Pressable
+                  style={styles.outlineBtn}
+                  onPress={() => router.push("/(app)/(drawer)/chat")}
+                >
+                  <Text style={styles.outlineBtnText}>Open Umbil Ask</Text>
                 </Pressable>
               </View>
             ) : null}
@@ -544,7 +606,21 @@ const QiaWorkspaceScreen = () => {
                 </Pressable>
                 <Pressable
                   style={styles.outlineBtn}
+                  disabled={
+                    !entries.some((entry) => entry.cycle === "post") &&
+                    !reflectionHasContent(project.reflection)
+                  }
                   onPress={async () => {
+                    if (
+                      !entries.some((entry) => entry.cycle === "post") &&
+                      !reflectionHasContent(project.reflection)
+                    ) {
+                      Alert.alert(
+                        "Add a Cycle 2 case or reflection",
+                        "Log at least one Cycle 2 case or write a reflection before saving to the Learning Log."
+                      );
+                      return;
+                    }
                     const { error } = await addCPD({
                       timestamp: new Date().toISOString(),
                       question: `Quality Improvement Activity - ${project.title}`,
@@ -779,9 +855,22 @@ const EntryStep = ({
             style={styles.input}
             value={category}
             onChangeText={setCategory}
-            placeholder="e.g. Routine, Urgent, 2WW"
+            placeholder={getQiaTemplate(project.template_key).categoryPlaceholder}
             placeholderTextColor="#94a3b8"
           />
+          {getQiaTemplate(project.template_key).categoryQuickChips.length > 0 ? (
+            <View style={styles.row}>
+              {getQiaTemplate(project.template_key).categoryQuickChips.map((chip) => (
+                <Pressable
+                  key={chip}
+                  style={[styles.choice, category === chip && styles.choiceActive]}
+                  onPress={() => setCategory(chip)}
+                >
+                  <Text style={styles.body}>{chip}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </>
       ) : null}
       <Text style={styles.label}>Brief anonymised note (optional)</Text>

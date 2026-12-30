@@ -33,7 +33,15 @@ export type QiaReport = {
   teamSharing: string;
   practiceMaintained: string;
   aiAssisted: boolean;
-  caseLog: { cycle: string; caseNumber: number; value: string; secondary: string; note: string }[];
+  showCategoryColumn: boolean;
+  caseLog: {
+    cycle: string;
+    caseNumber: number;
+    value: string;
+    secondary: string;
+    category: string;
+    note: string;
+  }[];
   reflection: { dataShowed: string; workedAndChallenges: string; sustainAndNext: string };
   footer: string;
 };
@@ -97,6 +105,7 @@ export const buildQiaReport = (input: {
     teamSharing: project.metric_config.teamSharing || "Not recorded.",
     practiceMaintained: project.metric_config.practiceMaintained || "Not recorded.",
     aiAssisted: project.metric_config.aiAssisted === true,
+    showCategoryColumn: entries.some((entry) => Boolean(entry.category_label?.trim())),
     caseLog: entries
       .slice()
       .sort((a, b) => a.cycle.localeCompare(b.cycle) || a.case_number - b.case_number)
@@ -104,6 +113,7 @@ export const buildQiaReport = (input: {
         cycle: entry.cycle === "baseline" ? "Cycle 1" : "Cycle 2",
         caseNumber: entry.case_number,
         value: `${formatStat(Number(entry.value_numeric))} ${unit}`,
+        category: entry.category_label?.trim() || "—",
         note: entry.note || "—",
         secondary:
           entry.secondary_value == null ? "—" : formatStat(Number(entry.secondary_value)),
@@ -129,11 +139,19 @@ export const qiaReportToHtml = (report: QiaReport): string => {
     )
     .join("");
   const cases = report.caseLog
-    .map(
-      (row) =>
-        `<tr><td>${escapeHtml(row.cycle)}</td><td>${row.caseNumber}</td><td>${escapeHtml(row.value)}</td><td>${escapeHtml(row.secondary)}</td><td>${escapeHtml(row.note)}</td></tr>`
-    )
+    .map((row) => {
+      const categoryCell = report.showCategoryColumn
+        ? `<td>${escapeHtml(row.category)}</td>`
+        : "";
+      return `<tr><td>${escapeHtml(row.cycle)}</td><td>${row.caseNumber}</td><td>${escapeHtml(row.value)}</td><td>${escapeHtml(row.secondary)}</td>${categoryCell}<td>${escapeHtml(row.note)}</td></tr>`;
+    })
     .join("");
+  const caseHeaders = report.showCategoryColumn
+    ? "<tr><th>Cycle</th><th>Case</th><th>Value</th><th>Secondary</th><th>Category</th><th>Note</th></tr>"
+    : "<tr><th>Cycle</th><th>Case</th><th>Value</th><th>Secondary</th><th>Note</th></tr>";
+  const emptyCaseRow = report.showCategoryColumn
+    ? "<tr><td colspan='6'>No cases logged.</td></tr>"
+    : "<tr><td colspan='5'>No cases logged.</td></tr>";
 
   return `<!DOCTYPE html>
 <html lang="en-GB">
@@ -150,6 +168,10 @@ export const qiaReportToHtml = (report: QiaReport): string => {
     .bar { background: #ccfbf1; height: 16px; margin: 6px 0 12px; }
     .bar > span { display: block; height: 16px; background: #0f766e; }
     footer { margin-top: 28px; font-size: 11px; color: #64748b; }
+    @media print {
+      body { margin: 12mm; }
+      h2, table, footer { break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
@@ -180,8 +202,8 @@ export const qiaReportToHtml = (report: QiaReport): string => {
   <div class="bar"><span style="width:${postWidth}%"></span></div>
   <h2>Anonymised case log summary</h2>
   <table>
-    <thead><tr><th>Cycle</th><th>Case</th><th>Value</th><th>Secondary</th><th>Note</th></tr></thead>
-    <tbody>${cases || "<tr><td colspan='5'>No cases logged.</td></tr>"}</tbody>
+    <thead>${caseHeaders}</thead>
+    <tbody>${cases || emptyCaseRow}</tbody>
   </table>
   <h2>Reflection and next steps</h2>
   <p><strong>What the data showed:</strong> ${escapeHtml(report.reflection.dataShowed)}</p>

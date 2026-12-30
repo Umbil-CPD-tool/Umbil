@@ -90,5 +90,16 @@ export const ANONYMISED_IMPACT_KEYS = [
   "consent_version",
 ] as const;
 
+export const qiaImpactSyncAction = (
+  consentShared: boolean,
+  baselineN: number,
+  postN: number,
+  minCycleN: number
+): "resync" | "revoke" | "none" => {
+  if (!consentShared) return "none";
+  if (baselineN >= minCycleN && postN >= minCycleN) return "resync";
+  return "revoke";
+};
+
 export const QIA_IMPACT_SHARE_COPY =
   "Opting in shares only anonymised aggregate metrics: role, sample size, baseline and Cycle 2 mean, baseline and Cycle 2 median, headline metric, percentage change for that headline metric, optional secondary score means, metric unit, and template type. It never shares your name, email, case notes, or free-text reflections. This is optional and is not required to download the PDF.";

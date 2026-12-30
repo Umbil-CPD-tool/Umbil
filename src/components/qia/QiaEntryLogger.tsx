@@ -5,7 +5,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { QiaStopwatch } from "./QiaStopwatch";
 import type { QiaCycle, QiaEntry, QiaMetricConfig } from "@/lib/qia/types";
 import { formatMetricStat } from "@/lib/qia/stats";
-import { QIA_PII_WARNING, textLooksIdentifiable } from "@umbil/shared";
+import { getQiaTemplate, QIA_PII_WARNING, textLooksIdentifiable } from "@umbil/shared";
 
 type Draft = {
   value: string;
@@ -20,6 +20,7 @@ type QiaEntryLoggerProps = {
   cycle: QiaCycle;
   entries: QiaEntry[];
   metric: QiaMetricConfig;
+  templateKey: string;
   targetSampleSize: number;
   onSave: (draft: {
     id?: string;
@@ -35,10 +36,12 @@ export const QiaEntryLogger = ({
   cycle,
   entries,
   metric,
+  templateKey,
   targetSampleSize,
   onSave,
   onDelete,
 }: QiaEntryLoggerProps) => {
+  const categoryUi = getQiaTemplate(templateKey);
   const cycleEntries = useMemo(
     () =>
       entries
@@ -185,13 +188,13 @@ export const QiaEntryLogger = ({
               type="text"
               maxLength={80}
               value={draft.category}
-              placeholder="e.g. Routine, Urgent, 2WW"
+              placeholder={categoryUi.categoryPlaceholder}
               onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))}
               className="w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2"
             />
-            {metric.categoryLabel.toLowerCase().includes("referral") && (
+            {categoryUi.categoryQuickChips.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-2">
-                {["Routine", "Urgent", "2WW", "Advice & Guidance"].map((chip) => (
+                {categoryUi.categoryQuickChips.map((chip) => (
                   <button
                     key={chip}
                     type="button"

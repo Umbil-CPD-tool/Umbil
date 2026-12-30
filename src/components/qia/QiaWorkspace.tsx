@@ -10,7 +10,7 @@ import { getMyProfile } from "@/lib/profile";
 import { QiaEntryLogger } from "./QiaEntryLogger";
 import { QiaComparisonChart } from "./QiaComparisonChart";
 import { qiaAuthHeaders } from "@/lib/qia/client";
-import { getQiaTemplate, isUmbilImpactTemplate } from "@/lib/qia/templates";
+import { getQiaTemplate, isUmbilImpactTemplate, LEGACY_CLINICAL_QUERY_SMART_AIM } from "@/lib/qia/templates";
 import { normalizeEntry, normalizeProject } from "@/lib/qia/normalize";
 import { deriveQiaStatus } from "@/lib/qia/status";
 import {
@@ -24,6 +24,7 @@ import {
   valuesForCycle,
 } from "@/lib/qia/stats";
 import { QIA_IMPACT_MIN_CYCLE_N } from "@/lib/qia/gating";
+import { printQiaReportHtml } from "@/lib/qia/printReport";
 import { buildQiaReport, qiaReportToHtml } from "@/lib/qia/report";
 import {
   QIA_METRIC_LABELS,
@@ -37,6 +38,7 @@ import {
 } from "@/lib/qia/types";
 import { entrySchema, parseOrError } from "@/lib/qia/validation";
 import { QIA_IMPACT_SHARE_COPY, QIA_STEP_GUIDES, reflectionHasContent } from "@umbil/shared";
+import { syncSharedQiaImpact } from "@/lib/qia/impactSync";
 
 const STEPS = [
   "Aim",
@@ -68,6 +70,7 @@ export const QiaWorkspace = () => {
   const [cpdMinutes, setCpdMinutes] = useState(30);
   const [logSaved, setLogSaved] = useState(false);
   const [pdpSaved, setPdpSaved] = useState(false);
+  const [impactNotice, setImpactNotice] = useState("");
 
   const load = useCallback(async () => {
     const {
@@ -95,17 +98,36 @@ export const QiaWorkspace = () => {
     if (!nextProject.metric_config.dataCollectionSchema && template.metricConfig.dataCollectionSchema) {
       nextProject.metric_config.dataCollectionSchema = template.metricConfig.dataCollectionSchema;
     }
+    if (
+      nextProject.template_key === "clinical_query" &&
+      nextProject.smart_aim === LEGACY_CLINICAL_QUERY_SMART_AIM
+    ) {
+      nextProject.smart_aim = template.smartAim;
+      void supabase
+        .from("qia_projects")
+        .update({ smart_aim: template.smartAim, updated_at: new Date().toISOString() })
+        .eq("id", nextProject.id)
+        .eq("user_id", user.id);
+    }
     const { data: entryRows } = await supabase
       .from("qia_entries")
       .select("*")
       .eq("project_id", id)
       .eq("user_id", user.id)
       .order("case_number", { ascending: true });
+    const nextEntries = (entryRows ?? []).map((row) => normalizeEntry(row as Record<string, unknown>));
     setProject(nextProject);
-    setEntries((entryRows ?? []).map((row) => normalizeEntry(row as Record<string, unknown>)));
+    setEntries(nextEntries);
     setStep(nextProject.current_step || 1);
     const profile = await getMyProfile();
     if (profile?.full_name) setClinicianName(profile.full_name);
+    if (nextProject.consent_shared) {
+      const sync = await syncSharedQiaImpact({ project: nextProject, entries: nextEntries });
+      if (sync.revoked) {
+        setProject({ ...nextProject, consent_shared: false, consent_at: null, consent_version: null });
+        setImpactNotice("Anonymised impact sharing was turned off because a cycle now has fewer than 3 cases.");
+      }
+    }
     setLoading(false);
   }, [id, router]);
 
@@ -265,7 +287,17 @@ export const QiaWorkspace = () => {
       .eq("id", project.id)
       .eq("user_id", user.id);
     setEntries(nextEntries);
-    setProject({ ...project, status });
+    const nextProject = { ...project, status };
+    setProject(nextProject);
+    if (nextProject.consent_shared) {
+      const sync = await syncSharedQiaImpact({ project: nextProject, entries: nextEntries });
+      if (sync.revoked) {
+        setProject({ ...nextProject, consent_shared: false, consent_at: null, consent_version: null });
+        setImpactNotice("Anonymised impact sharing was turned off because a cycle now has fewer than 3 cases.");
+      } else if (!sync.error) {
+        setImpactNotice("");
+      }
+    }
   };
 
   const callCoach = async (mode: string, extra: Record<string, unknown> = {}) => {
@@ -334,21 +366,14 @@ export const QiaWorkspace = () => {
   const printReport = () => {
     if (!project) return;
     const report = buildQiaReport({ project, entries, clinicianName });
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) {
-      alert("Please allow popups to print your report.");
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(qiaReportToHtml(report));
-    printWindow.document.title = report.docTitle;
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
+    printQiaReportHtml(qiaReportToHtml(report), report.docTitle);
   };
 
   const saveToLog = async () => {
     if (!project) return;
+    const canSaveLog =
+      entries.some((entry) => entry.cycle === "post") || reflectionHasContent(project.reflection);
+    if (!canSaveLog) return;
     const { error } = await addCPD({
       timestamp: new Date().toISOString(),
       question: `Quality Improvement Activity - ${project.title}`,
@@ -577,6 +602,7 @@ export const QiaWorkspace = () => {
               cycle="baseline"
               entries={entries}
               metric={project.metric_config}
+              templateKey={project.template_key}
               targetSampleSize={project.target_sample_size}
               onSave={(draft) => saveEntry("baseline", draft)}
               onDelete={deleteEntry}
@@ -600,7 +626,7 @@ export const QiaWorkspace = () => {
             <h2 className="text-xl font-bold">Repeat Measurements (Cycle 2)</h2>
             {project.template_key === "referral_writer" && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 space-y-2">
-                <p>Open Referral Writer while you time Cycle 2 cases. Free accounts get 1 Referral Writer draft a month. Start the 7-day Umbil Pro trial if you need enough runs for this cycle.</p>
+                <p>Open Referral Writer while you time Cycle 2 cases. Free accounts get 1 Referral Writer draft a month. Start a 7-day Umbil Pro trial (if eligible) or upgrade to Pro/Student if you need enough runs for this cycle.</p>
                 <a
                   href="/dashboard?tool=referral"
                   target="_blank"
@@ -608,6 +634,19 @@ export const QiaWorkspace = () => {
                   className="btn btn--outline inline-flex flex-row items-center gap-2"
                 >
                   Open Referral Writer in a new tab <ExternalLink size={14} />
+                </a>
+              </div>
+            )}
+            {project.template_key === "clinical_query" && (
+              <div className="rounded-xl border border-[var(--umbil-brand-teal)]/20 bg-[var(--umbil-brand-teal)]/5 p-4 text-sm space-y-2">
+                <p>Open Umbil Ask while you time Cycle 2 queries.</p>
+                <a
+                  href="/dashboard"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn--outline inline-flex flex-row items-center gap-2"
+                >
+                  Open Umbil Ask in a new tab <ExternalLink size={14} />
                 </a>
               </div>
             )}
@@ -622,6 +661,7 @@ export const QiaWorkspace = () => {
               cycle="post"
               entries={entries}
               metric={project.metric_config}
+              templateKey={project.template_key}
               targetSampleSize={project.target_sample_size}
               onSave={(draft) => saveEntry("post", draft)}
               onDelete={deleteEntry}
@@ -764,7 +804,22 @@ export const QiaWorkspace = () => {
                         <option value={90}>90</option>
                       </select>
                     </label>
-                    <button type="button" onClick={() => void saveToLog()} disabled={logSaved} className="btn btn--outline">
+                    <button
+                      type="button"
+                      onClick={() => void saveToLog()}
+                      disabled={
+                        logSaved ||
+                        !(entries.some((entry) => entry.cycle === "post") || reflectionHasContent(project.reflection))
+                      }
+                      title={
+                        logSaved
+                          ? undefined
+                          : entries.some((entry) => entry.cycle === "post") || reflectionHasContent(project.reflection)
+                            ? undefined
+                            : "Log at least one Cycle 2 case or write a reflection before saving to the Learning Log."
+                      }
+                      className="btn btn--outline"
+                    >
                       {logSaved ? "Saved to Learning Log ✓" : "Save to Learning Log"}
                     </button>
                     <button
@@ -830,6 +885,9 @@ export const QiaWorkspace = () => {
                       : ""}
                   </span>
                 </label>
+                {impactNotice && (
+                  <p className="mt-3 text-sm text-amber-800">{impactNotice}</p>
+                )}
                 {project.consent_shared && (
                   <button
                     type="button"
@@ -880,7 +938,7 @@ const InterventionStep = ({
       {project.template_key === "referral_writer" && (
         <div className="space-y-2">
           <p className="text-sm text-[var(--umbil-muted)]">
-            Referral Writer is limited on the free plan. You can start the 7-day Umbil Pro trial if you want enough drafts for Cycle 2.
+            Referral Writer is limited on the free plan. You can start a 7-day Umbil Pro trial (if eligible) or upgrade to Pro/Student if you want enough drafts for Cycle 2.
           </p>
           <a
             href="/dashboard?tool=referral"
@@ -889,6 +947,21 @@ const InterventionStep = ({
             className="btn btn--outline inline-flex flex-row items-center gap-2"
           >
             Open Referral Writer in a new tab <ExternalLink size={14} />
+          </a>
+        </div>
+      )}
+      {project.template_key === "clinical_query" && (
+        <div className="space-y-2">
+          <p className="text-sm text-[var(--umbil-muted)]">
+            Open Umbil Ask while you try the structured lookup routine.
+          </p>
+          <a
+            href="/dashboard"
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn--outline inline-flex flex-row items-center gap-2"
+          >
+            Open Umbil Ask in a new tab <ExternalLink size={14} />
           </a>
         </div>
       )}

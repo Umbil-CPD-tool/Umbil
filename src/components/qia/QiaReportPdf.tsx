@@ -128,6 +128,7 @@ export const QiaReportPdf = ({ report }: { report: QiaReport }) => {
           <Text style={styles.headerCell}>Case</Text>
           <Text style={styles.headerCell}>Value</Text>
           <Text style={styles.headerCell}>Secondary</Text>
+          {report.showCategoryColumn ? <Text style={styles.headerCell}>Category</Text> : null}
           <Text style={styles.headerCell}>Note</Text>
         </View>
         {report.caseLog.map((row) => (
@@ -136,6 +137,7 @@ export const QiaReportPdf = ({ report }: { report: QiaReport }) => {
             <Text style={styles.cell}>{String(row.caseNumber)}</Text>
             <Text style={styles.cell}>{row.value}</Text>
             <Text style={styles.cell}>{row.secondary}</Text>
+            {report.showCategoryColumn ? <Text style={styles.cell}>{row.category}</Text> : null}
             <Text style={styles.cell}>{row.note}</Text>
           </View>
         ))}

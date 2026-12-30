@@ -28,6 +28,8 @@ export const QIA_TEMPLATES: QiaTemplate[] = [
     targetSampleSize: 10,
     suggestedIntervention:
       "Introduce Umbil Referral Writer into routine referral workflow",
+    categoryPlaceholder: "e.g. Routine, Urgent, 2WW",
+    categoryQuickChips: ["Routine", "Urgent", "2WW", "Advice & Guidance"],
   },
   {
     key: "clinical_query",
@@ -40,7 +42,7 @@ export const QIA_TEMPLATES: QiaTemplate[] = [
     problem:
       "Looking up a guideline or answering a clinical query during clinic is slower and less consistent than it needs to be, which delays decisions and follow-up.",
     smartAim:
-      "Reduce the median time to resolve a routine clinical query by 20% and raise median self-rated confidence from baseline to at least 4/5 within 4 weeks, measured across 10 baseline queries and 10 queries after introducing a structured lookup routine.",
+      "Reduce the median time to resolve a routine clinical query by 20% and raise mean self-rated confidence from baseline to at least 4/5 within 4 weeks, measured across 10 baseline queries and 10 queries after introducing a structured lookup routine.",
     metricConfig: {
       type: "duration",
       primaryLabel: "Time to resolve query",
@@ -56,6 +58,8 @@ export const QIA_TEMPLATES: QiaTemplate[] = [
     targetSampleSize: 10,
     suggestedIntervention:
       "Use a structured Umbil lookup routine for clinical queries during clinic",
+    categoryPlaceholder: "e.g. Prescribing, NICE guideline, Differential",
+    categoryQuickChips: ["Prescribing", "NICE / SIGN guideline", "Differential", "Test result"],
   },
   {
     key: "custom",
@@ -75,8 +79,23 @@ export const QIA_TEMPLATES: QiaTemplate[] = [
     },
     targetSampleSize: 10,
     suggestedIntervention: "",
+    categoryPlaceholder: "e.g. Clinic type or case category",
+    categoryQuickChips: [],
   },
 ];
+
+export const LEGACY_CLINICAL_QUERY_SMART_AIM =
+  "Reduce the median time to resolve a routine clinical query by 20% and raise median self-rated confidence from baseline to at least 4/5 within 4 weeks, measured across 10 baseline queries and 10 queries after introducing a structured lookup routine.";
+
+export const qiaRoleLabelFromProfile = (
+  grade: string | null | undefined,
+  templateRole: string
+): string | null => {
+  const fromProfile = String(grade ?? "").trim();
+  if (fromProfile) return fromProfile.slice(0, 80);
+  const fallback = templateRole.trim();
+  return fallback || null;
+};
 
 export const getQiaTemplate = (key: string): QiaTemplate =>
   QIA_TEMPLATES.find((template) => template.key === key) ?? QIA_TEMPLATES[2];

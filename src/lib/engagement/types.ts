@@ -351,6 +351,13 @@ export type EngagementPayload = {
   lifetime: LifetimeTotals;
   conversion?: ConversionFunnelReport | null;
   activation?: ActivationFunnelReport | null;
+  qia_impact?: {
+    opted_in: number;
+    by_template: { template_key: string; count: number }[];
+    mean_pct_change: number | null;
+    median_pct_change: number | null;
+    mean_balancing_delta: number | null;
+  } | null;
 };
 
 export const changePct = (current: number, previous: number): number | null => {

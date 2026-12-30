@@ -9,6 +9,7 @@ export const ENGAGEMENT_SECTIONS = [
   { id: "revenue", label: "Paying", step: "8 · Paying" },
   { id: "upgrade", label: "Upgrade", step: "9 · Upgrade" },
   { id: "ads", label: "Ads", step: "10 · Ads" },
+  { id: "qia-impact", label: "QIA impact", step: "11 · QIA impact" },
 ] as const;
 
 export type EngagementSectionId = (typeof ENGAGEMENT_SECTIONS)[number]["id"];

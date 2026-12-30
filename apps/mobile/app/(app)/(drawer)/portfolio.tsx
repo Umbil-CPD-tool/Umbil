@@ -38,7 +38,7 @@ import {
   listQiaProjects,
 } from "@/lib/store/qia";
 import { deleteQiaProjectRemote } from "@/lib/qiaApi";
-import { QIA_STATUS_LABELS, QIA_TEMPLATES, type QiaProject, type QiaTemplate } from "@umbil/shared";
+import { QIA_STATUS_LABELS, QIA_TEMPLATES, qiaRoleLabelFromProfile, type QiaProject, type QiaTemplate } from "@umbil/shared";
 import { TEACHING_ACTIVITY_TYPES } from "@/lib/teachingQuestions";
 import { getCPD } from "@/lib/store/cpd";
 import { addPDP, deletePDP, getPDP } from "@/lib/store/pdp";
@@ -177,10 +177,11 @@ const PortfolioScreen = () => {
       return;
     }
     setCreating(true);
+    const profile = await getMyProfile();
     const { data, error } = await createQiaProject({
       title: qiaTemplate.key === "custom" ? qiaTitle.trim() || "Custom QIA" : qiaTemplate.title,
       template_key: qiaTemplate.key,
-      role_label: qiaTemplate.roleLabel || null,
+      role_label: qiaRoleLabelFromProfile(profile?.grade, qiaTemplate.roleLabel),
       problem: qiaTemplate.key === "custom" ? qiaProblem : qiaTemplate.problem,
       smart_aim: qiaTemplate.key === "custom" ? qiaAim : qiaTemplate.smartAim,
       metric_config: {

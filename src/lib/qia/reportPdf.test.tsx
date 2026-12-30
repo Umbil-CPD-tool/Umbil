@@ -76,6 +76,7 @@ describe("QIA report PDF", () => {
     assert.match(html, /Cycle 1 vs Cycle 2/);
     assert.equal(html.includes("patient-identifiable"), true);
     assert.equal(html.includes("takes responsibility for the veracity"), true);
+    assert.equal(html.includes("window.print"), false);
 
     const buffer = await renderToBuffer(<QiaReportPdf report={report} />);
     assert.equal(buffer.subarray(0, 4).toString(), "%PDF");

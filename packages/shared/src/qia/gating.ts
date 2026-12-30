@@ -6,7 +6,7 @@ export const QIA_REPORT_REQUIRES_PRO = false;
 export const QIA_AI_REQUIRES_PRO = false;
 export const QIA_FREE_TIER_ALL_TEMPLATES = true;
 
-export const QIA_IMPACT_CONSENT_VERSION = "2026-12-25";
+export const QIA_IMPACT_CONSENT_VERSION = "2026-12-30";
 export const QIA_IMPACT_MIN_CYCLE_N = 3;
 export const QIA_SMALL_SAMPLE_N = 10;
 

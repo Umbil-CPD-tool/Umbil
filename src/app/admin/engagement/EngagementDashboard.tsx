@@ -1101,6 +1101,60 @@ const EngagementDashboard = ({
           </div>
         )}
       </Block>
+
+      <Block
+        id="qia-impact"
+        step={engagementStep("qia-impact")}
+        title="QIA anonymised impact"
+        summary="Read-only totals from clinicians who opted in to share anonymised QIA metrics. No names, notes, or case text."
+      >
+        {(() => {
+          const impact = payload.qia_impact;
+          if (!impact || impact.opted_in === 0) {
+            return <p className={styles.note}>No opted-in QIA projects yet.</p>;
+          }
+          return (
+            <>
+              <div className={styles.stats}>
+                <Stat label="Opted-in projects" value={fmt(impact.opted_in)} hint="Anonymised impact rows" />
+                <Stat
+                  label="Median % change"
+                  value={impact.median_pct_change == null ? "—" : `${impact.median_pct_change}%`}
+                  hint="Headline metric across opted-in projects"
+                />
+                <Stat
+                  label="Mean % change"
+                  value={impact.mean_pct_change == null ? "—" : `${impact.mean_pct_change}%`}
+                  hint="Average of stored headline percentage change"
+                />
+                <Stat
+                  label="Balancing score shift"
+                  value={impact.mean_balancing_delta == null ? "—" : String(impact.mean_balancing_delta)}
+                  hint="Mean Cycle 2 minus Cycle 1 secondary score"
+                />
+              </div>
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Template</th>
+                      <th>Opted-in projects</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {impact.by_template.map((row) => (
+                      <tr key={row.template_key}>
+                        <td>{row.template_key}</td>
+                        <td>{fmt(row.count)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          );
+        })()}
+      </Block>
     </div>
   );
 };

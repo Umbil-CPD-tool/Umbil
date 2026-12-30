@@ -116,6 +116,8 @@ export type QiaTemplate = {
   metricConfig: QiaMetricConfig;
   targetSampleSize: number;
   suggestedIntervention: string;
+  categoryPlaceholder: string;
+  categoryQuickChips: string[];
 };
 
 export const EMPTY_INTERVENTION: QiaInterventionDetails = {
