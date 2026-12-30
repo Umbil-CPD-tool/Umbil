@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { buildMessHandle, getInitials, isValidMessHandle, normalizeMessHandle } from "./handle";
 import { resolveVerifiedBadge } from "./badge";
 import {
+  detectAvatarImageFormat,
   detectPotentialPii,
   messPostCreateSchema,
   messProfileUpsertSchema,
@@ -62,6 +63,16 @@ describe("Mess Room validation & PII guardrails", () => {
     assert.ok(detectPotentialPii("Patient NHS number 485 777 3456 presented yesterday").length >= 1);
     assert.ok(detectPotentialPii("DOB: 14/05/1978 female with chest pain").length >= 1);
     assert.ok(detectPotentialPii("Contact patient at john.smith@gmail.com").length >= 1);
+    assert.ok(detectPotentialPii("Patient lives at SW1A 1AA").length >= 1);
+  });
+
+  it("validates real JPEG/PNG/WebP magic bytes and rejects disguised files", () => {
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const jpgBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const svgBytes = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'></svg>");
+    assert.equal(detectAvatarImageFormat(pngBytes)?.ext, "png");
+    assert.equal(detectAvatarImageFormat(jpgBytes)?.ext, "jpg");
+    assert.equal(detectAvatarImageFormat(svgBytes), null);
   });
 
   it("rejects unsafe javascript: URLs and accepts https URLs", () => {
@@ -140,6 +151,7 @@ describe("Mess Room → CPD & Ask Umbil bridges", () => {
       open_to_collaborate: true,
       verified_badge: "nhs" as const,
       avatar_color: "#1fb8cd",
+      avatar_url: null,
     },
   };
 

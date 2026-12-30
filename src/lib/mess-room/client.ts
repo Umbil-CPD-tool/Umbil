@@ -47,6 +47,7 @@ export const messApi = {
       bootstrap: MessProfileBootstrap;
       isAdmin: boolean;
       summary: MessSummaryCounts;
+      openReportsCount: number;
     }>("/api/mess-room/profile"),
 
   getProfileByHandle: (handle: string) =>
@@ -197,9 +198,32 @@ export const messApi = {
     reason: string;
     details?: string;
   }) =>
-    messFetch<{ submitted: boolean }>("/api/mess-room/reports", {
+    messFetch<{ submitted: boolean; auto_hidden?: boolean }>("/api/mess-room/reports", {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+
+  uploadAvatar: async (file: Blob, filename = "avatar.webp"): Promise<{ avatar_url: string }> => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const formData = new FormData();
+    formData.append("file", file, filename);
+    const res = await fetch("/api/mess-room/avatar", {
+      method: "POST",
+      headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+      body: formData,
+    });
+    const json = (await res.json().catch(() => ({}))) as { avatar_url?: string; error?: string };
+    if (!res.ok || !json.avatar_url) {
+      throw new Error(json.error || "Could not upload profile photo.");
+    }
+    return { avatar_url: json.avatar_url };
+  },
+
+  removeAvatar: () =>
+    messFetch<{ avatar_url: null }>("/api/mess-room/avatar", {
+      method: "DELETE",
     }),
 
   votePoll: (postId: string, optionIndex: number) =>
@@ -233,7 +257,7 @@ export const messApi = {
 
   resolveReport: (
     reportId: string,
-    action: "hide_and_resolve" | "dismiss" | "mark_reviewed"
+    action: "hide_and_resolve" | "restore_and_dismiss" | "dismiss" | "mark_reviewed"
   ) =>
     messFetch<{ ok: boolean; status: string }>("/api/mess-room/admin", {
       method: "PATCH",

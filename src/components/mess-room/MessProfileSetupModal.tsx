@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Handshake, ShieldCheck, X } from "lucide-react";
+import { AlertCircle, Camera, Handshake, Loader2, ShieldCheck, Trash2, X } from "lucide-react";
 import { UK_NATIONS, WORKPLACE_SETTINGS } from "@/lib/clinicalProfile";
 import { MESS_AVATAR_COLORS, MESS_COLLAB_AREAS } from "@/lib/mess-room/constants";
 import { normalizeMessHandle } from "@/lib/mess-room/handle";
@@ -32,9 +32,41 @@ type FormSnapshot = {
   orcidUrl: string;
   scholarUrl: string;
   avatarColor: string;
+  avatarUrl: string;
 };
 
 const serializeSnapshot = (s: FormSnapshot) => JSON.stringify(s);
+
+/**
+ * Center-crops and downscales a selected photo to 256x256 JPEG/WebP on canvas,
+ * stripping EXIF metadata automatically and keeping avatar uploads crisp & lightweight.
+ */
+async function prepareAvatarBlob(file: File): Promise<{ blob: Blob; filename: string }> {
+  const bitmap = await createImageBitmap(file);
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable.");
+
+  const minSide = Math.min(bitmap.width, bitmap.height);
+  const sx = Math.floor((bitmap.width - minSide) / 2);
+  const sy = Math.floor((bitmap.height - minSide) / 2);
+  ctx.drawImage(bitmap, sx, sy, minSide, minSide, 0, 0, size, size);
+  bitmap.close();
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), "image/webp", 0.86)
+  );
+  if (blob) return { blob, filename: "avatar.webp" };
+
+  const jpegBlob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), "image/jpeg", 0.88)
+  );
+  if (!jpegBlob) throw new Error("Could not process image.");
+  return { blob: jpegBlob, filename: "avatar.jpg" };
+}
 
 export function MessProfileSetupModal({
   open,
@@ -57,12 +89,16 @@ export function MessProfileSetupModal({
   const [orcidUrl, setOrcidUrl] = useState("");
   const [scholarUrl, setScholarUrl] = useState("");
   const [avatarColor, setAvatarColor] = useState<string>(MESS_AVATAR_COLORS[0]);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [charterAccepted, setCharterAccepted] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
 
   const initialSnapshotRef = useRef<string>("");
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -84,8 +120,10 @@ export function MessProfileSetupModal({
         orcidUrl: existingProfile.orcid_url ?? "",
         scholarUrl: existingProfile.scholar_url ?? "",
         avatarColor: existingProfile.avatar_color || MESS_AVATAR_COLORS[0],
+        avatarUrl: existingProfile.avatar_url ?? "",
       };
       setCollabAreas(areas);
+      setCharterAccepted(Boolean(existingProfile.charter_accepted_at) || true);
     } else if (bootstrap) {
       init = {
         displayName: bootstrap.display_name,
@@ -102,8 +140,10 @@ export function MessProfileSetupModal({
         orcidUrl: "",
         scholarUrl: "",
         avatarColor: bootstrap.avatar_color || MESS_AVATAR_COLORS[0],
+        avatarUrl: "",
       };
       setCollabAreas([]);
+      setCharterAccepted(false);
     } else {
       init = {
         displayName: "",
@@ -120,8 +160,10 @@ export function MessProfileSetupModal({
         orcidUrl: "",
         scholarUrl: "",
         avatarColor: MESS_AVATAR_COLORS[0],
+        avatarUrl: "",
       };
       setCollabAreas([]);
+      setCharterAccepted(false);
     }
 
     setDisplayName(init.displayName);
@@ -137,6 +179,7 @@ export function MessProfileSetupModal({
     setOrcidUrl(init.orcidUrl);
     setScholarUrl(init.scholarUrl);
     setAvatarColor(init.avatarColor);
+    setAvatarUrl(init.avatarUrl || null);
     setError(null);
     setConfirmDiscardOpen(false);
     initialSnapshotRef.current = serializeSnapshot(init);
@@ -159,6 +202,7 @@ export function MessProfileSetupModal({
         orcidUrl,
         scholarUrl,
         avatarColor,
+        avatarUrl: avatarUrl ?? "",
       }),
     [
       displayName,
@@ -175,6 +219,7 @@ export function MessProfileSetupModal({
       orcidUrl,
       scholarUrl,
       avatarColor,
+      avatarUrl,
     ]
   );
 
@@ -212,7 +257,51 @@ export function MessProfileSetupModal({
     );
   };
 
+  const handlePhotoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Please choose a JPEG, PNG, or WebP photo.");
+      return;
+    }
+    setUploadingPhoto(true);
+    setError(null);
+    try {
+      const { blob, filename } = await prepareAvatarBlob(file);
+      const { avatar_url } = await messApi.uploadAvatar(blob, filename);
+      setAvatarUrl(avatar_url);
+      if (existingProfile) {
+        onSaved({ ...existingProfile, avatar_url });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload profile photo.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    setUploadingPhoto(true);
+    setError(null);
+    try {
+      await messApi.removeAvatar();
+      setAvatarUrl(null);
+      if (existingProfile) {
+        onSaved({ ...existingProfile, avatar_url: null });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove photo.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const saveProfile = async () => {
+    if (!existingProfile && !charterAccepted) {
+      setError("Please accept the Mess Room Clinical Charter before joining.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -236,6 +325,8 @@ export function MessProfileSetupModal({
         orcid_url: orcidUrl || null,
         scholar_url: scholarUrl || null,
         avatar_color: avatarColor,
+        avatar_url: avatarUrl,
+        accept_charter: charterAccepted,
       });
       setConfirmDiscardOpen(false);
       onSaved(profile);
@@ -341,7 +432,35 @@ export function MessProfileSetupModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="flex items-center gap-4 rounded-xl border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] p-3.5">
-            <MessAvatar name={displayName || "Clinician"} color={avatarColor} size="lg" />
+            <div className="relative shrink-0">
+              <MessAvatar
+                name={displayName || "Clinician"}
+                color={avatarColor}
+                avatarUrl={avatarUrl}
+                size="lg"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingPhoto}
+                title="Upload profile photo"
+                aria-label="Upload profile photo"
+                className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border border-[var(--umbil-surface)] bg-[var(--umbil-brand-teal)] text-white shadow-sm transition-transform hover:scale-105 disabled:opacity-60"
+              >
+                {uploadingPhoto ? (
+                  <Loader2 size={12} className="animate-spin" />
+                ) : (
+                  <Camera size={12} />
+                )}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handlePhotoSelected}
+                className="hidden"
+              />
+            </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-[var(--umbil-text)]">
@@ -353,20 +472,44 @@ export function MessProfileSetupModal({
                 @{handle || "your-handle"}
                 {grade ? ` · ${grade}` : ""}
               </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {MESS_AVATAR_COLORS.map((c) => (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingPhoto}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--umbil-text)] hover:border-[var(--umbil-brand-teal)] hover:text-[var(--umbil-brand-teal)]"
+                >
+                  <Camera size={11} />
+                  {avatarUrl ? "Change photo" : "Upload photo"}
+                </button>
+                {avatarUrl && (
                   <button
-                    key={c}
                     type="button"
-                    onClick={() => setAvatarColor(c)}
-                    className={`h-5 w-5 rounded-full transition-transform ${
-                      avatarColor === c ? "scale-110 ring-2 ring-[var(--umbil-text)] ring-offset-2 ring-offset-[var(--umbil-bg)]" : ""
-                    }`}
-                    style={{ backgroundColor: c }}
-                    aria-label={`Choose colour ${c}`}
-                  />
-                ))}
+                    onClick={handleRemovePhoto}
+                    disabled={uploadingPhoto}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--umbil-muted)] hover:bg-red-500/10 hover:text-red-500"
+                  >
+                    <Trash2 size={11} />
+                    Remove
+                  </button>
+                )}
               </div>
+              {!avatarUrl && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {MESS_AVATAR_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setAvatarColor(c)}
+                      className={`h-4 w-4 rounded-full transition-transform ${
+                        avatarColor === c ? "scale-110 ring-2 ring-[var(--umbil-text)] ring-offset-2 ring-offset-[var(--umbil-bg)]" : ""
+                      }`}
+                      style={{ backgroundColor: c }}
+                      aria-label={`Choose colour ${c}`}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -592,6 +735,21 @@ export function MessProfileSetupModal({
               />
             </div>
           </div>
+
+          {!existingProfile && (
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] p-3.5 text-xs leading-relaxed text-[var(--umbil-muted)]">
+              <input
+                type="checkbox"
+                checked={charterAccepted}
+                onChange={(e) => setCharterAccepted(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--umbil-brand-teal)]"
+                required
+              />
+              <span>
+                <strong className="text-[var(--umbil-text)]">Mess Room Charter:</strong> I agree to keep all posts and messages free of patient-identifiable data, uphold collegial clinical standards, and avoid unsolicited commercial promotion.
+              </span>
+            </label>
+          )}
 
           {error && (
             <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-300">

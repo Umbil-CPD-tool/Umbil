@@ -24,6 +24,7 @@ const FALLBACK_AUTHOR = (userId: string): MessAuthorSummary => ({
   open_to_collaborate: false,
   verified_badge: null,
   avatar_color: pickAvatarColor(userId),
+  avatar_url: null,
 });
 
 export const toAuthorSummary = (profile: MessProfile): MessAuthorSummary => ({
@@ -38,6 +39,7 @@ export const toAuthorSummary = (profile: MessProfile): MessAuthorSummary => ({
   open_to_collaborate: profile.open_to_collaborate,
   verified_badge: profile.verified_badge,
   avatar_color: profile.avatar_color,
+  avatar_url: profile.avatar_url,
 });
 
 export const fetchAuthorMap = async (
@@ -50,7 +52,7 @@ export const fetchAuthorMap = async (
   const { data } = await supabaseService
     .from("mess_profiles")
     .select(
-      "user_id, handle, display_name, grade, specialty, workplace_setting, nation, institution, open_to_collaborate, verified_badge, avatar_color"
+      "user_id, handle, display_name, grade, specialty, workplace_setting, nation, institution, open_to_collaborate, verified_badge, avatar_color, avatar_url"
     )
     .in("user_id", uniqueIds);
 

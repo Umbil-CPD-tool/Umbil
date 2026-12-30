@@ -128,6 +128,7 @@ export function MessActivityPopover({
                   <MessAvatar
                     name={item.actor.display_name}
                     color={item.actor.avatar_color}
+                    avatarUrl={item.actor.avatar_url}
                     size="sm"
                   />
                   <div className="min-w-0 flex-1">

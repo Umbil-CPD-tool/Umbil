@@ -69,6 +69,7 @@ export function MessComposerModal({
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
 
   const [tagsText, setTagsText] = useState("");
+  const [piiConfirmed, setPiiConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
@@ -88,6 +89,7 @@ export function MessComposerModal({
     setPollEnabled(false);
     setPollOptions(["", ""]);
     setTagsText("");
+    setPiiConfirmed(false);
     setError(null);
     setConfirmDiscardOpen(false);
   }, []);
@@ -552,14 +554,25 @@ export function MessComposerModal({
           </div>
 
           {piiFlags.length > 0 ? (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
-              <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-              <div>
-                <p className="font-semibold">
-                  Possible identifying detail detected ({piiFlags.join(", ")})
-                </p>
-                <p className="mt-0.5 opacity-90">{MESS_PII_REMINDER}</p>
+            <div className="space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-[var(--umbil-text)]">
+              <div className="flex items-start gap-2">
+                <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-500" />
+                <div>
+                  <p className="font-semibold">
+                    Possible identifying detail detected ({piiFlags.join(", ")})
+                  </p>
+                  <p className="mt-0.5 text-[var(--umbil-muted)]">{MESS_PII_REMINDER}</p>
+                </div>
               </div>
+              <label className="flex cursor-pointer items-center gap-2 font-semibold text-[var(--umbil-text)]">
+                <input
+                  type="checkbox"
+                  checked={piiConfirmed}
+                  onChange={(e) => setPiiConfirmed(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--umbil-brand-teal)]"
+                />
+                <span>I confirm this post contains zero patient-identifiable information</span>
+              </label>
             </div>
           ) : (
             <p className="text-xs text-[var(--umbil-muted)]">{MESS_PII_REMINDER}</p>
@@ -575,7 +588,11 @@ export function MessComposerModal({
             <button type="button" className="btn btn--outline" onClick={requestClose} disabled={submitting}>
               Cancel
             </button>
-            <button type="submit" className="btn btn--primary" disabled={submitting}>
+            <button
+              type="submit"
+              className="btn btn--primary"
+              disabled={submitting || (piiFlags.length > 0 && !piiConfirmed)}
+            >
               {submitting ? "Publishing..." : "Publish to Mess Room"}
             </button>
           </div>

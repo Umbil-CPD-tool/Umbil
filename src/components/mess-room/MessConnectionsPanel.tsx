@@ -165,7 +165,12 @@ export function MessConnectionsPanel({
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <Link href={`/mess-room/u/${req.peer.handle}`}>
-                    <MessAvatar name={req.peer.display_name} color={req.peer.avatar_color} size="md" />
+                    <MessAvatar
+                      name={req.peer.display_name}
+                      color={req.peer.avatar_color}
+                      avatarUrl={req.peer.avatar_url}
+                      size="md"
+                    />
                   </Link>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -234,7 +239,12 @@ export function MessConnectionsPanel({
                       isActive ? "bg-teal-500/10" : "hover:bg-[var(--umbil-hover-bg)]"
                     }`}
                   >
-                    <MessAvatar name={conn.peer.display_name} color={conn.peer.avatar_color} size="sm" />
+                    <MessAvatar
+                      name={conn.peer.display_name}
+                      color={conn.peer.avatar_color}
+                      avatarUrl={conn.peer.avatar_url}
+                      size="sm"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-sm font-semibold text-[var(--umbil-text)]">
@@ -269,6 +279,7 @@ export function MessConnectionsPanel({
                   <MessAvatar
                     name={activeConn.peer.display_name}
                     color={activeConn.peer.avatar_color}
+                    avatarUrl={activeConn.peer.avatar_url}
                     size="sm"
                   />
                   <div className="min-w-0">
@@ -339,8 +350,8 @@ export function MessConnectionsPanel({
                 className="border-t border-[var(--umbil-divider)] bg-[var(--umbil-surface)] p-3"
               >
                 {piiFlags.length > 0 && (
-                  <div className="mb-2 flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200">
-                    <AlertTriangle size={13} className="shrink-0" />
+                  <div className="mb-2 flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-[var(--umbil-text)]">
+                    <AlertTriangle size={13} className="shrink-0 text-amber-500" />
                     <span>{MESS_PII_REMINDER}</span>
                   </div>
                 )}
@@ -385,7 +396,12 @@ export function MessConnectionsPanel({
                 className="flex items-center justify-between gap-3 rounded-xl border border-[var(--umbil-divider)] px-3 py-2 text-sm"
               >
                 <div className="flex items-center gap-2.5">
-                  <MessAvatar name={req.peer.display_name} color={req.peer.avatar_color} size="sm" />
+                  <MessAvatar
+                    name={req.peer.display_name}
+                    color={req.peer.avatar_color}
+                    avatarUrl={req.peer.avatar_url}
+                    size="sm"
+                  />
                   <div>
                     <Link
                       href={`/mess-room/u/${req.peer.handle}`}

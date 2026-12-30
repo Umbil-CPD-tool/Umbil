@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
@@ -20,18 +21,33 @@ import type { MessPostType } from "@/lib/mess-room/constants";
 export function MessAvatar({
   name,
   color = "#1fb8cd",
+  avatarUrl = null,
   size = "md",
 }: {
   name: string;
   color?: string;
+  avatarUrl?: string | null;
   size?: "sm" | "md" | "lg";
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
   const sizeClass =
     size === "sm"
       ? "h-8 w-8 text-xs"
       : size === "lg"
         ? "h-14 w-14 text-lg"
         : "h-10 w-10 text-sm";
+
+  if (avatarUrl && !imgFailed) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={name}
+        onError={() => setImgFailed(true)}
+        className={`${sizeClass} shrink-0 rounded-full border border-[var(--umbil-divider)] object-cover shadow-sm select-none`}
+      />
+    );
+  }
 
   return (
     <div

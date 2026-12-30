@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabaseService";
 import { getMessRequestUser } from "@/lib/mess-room/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { messMessageCreateSchema } from "@/lib/mess-room/validation";
 import type { MessMessage } from "@/lib/mess-room/types";
 
@@ -60,6 +61,13 @@ export async function POST(req: NextRequest) {
   const user = await getMessRequestUser(req);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!checkRateLimit(`mess-msg:${user.id}`, 40, 10 * 60 * 1000)) {
+    return NextResponse.json(
+      { error: "Message rate limit reached. Please wait a moment." },
+      { status: 429 }
+    );
   }
 
   let body: unknown;

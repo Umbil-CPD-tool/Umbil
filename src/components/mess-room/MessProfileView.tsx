@@ -182,6 +182,7 @@ export function MessProfileView({ handle }: { handle: string }) {
                   <MessAvatar
                     name={profile.display_name}
                     color={profile.avatar_color}
+                    avatarUrl={profile.avatar_url}
                     size="lg"
                   />
                   <div>

@@ -8,7 +8,7 @@ import { messApi } from "@/lib/mess-room/client";
 type Props = {
   target: { target_type: "post" | "comment" | "profile"; target_id: string } | null;
   onClose: () => void;
-  onSubmitted?: () => void;
+  onSubmitted?: (autoHidden: boolean) => void;
 };
 
 export function MessReportModal({ target, onClose, onSubmitted }: Props) {
@@ -24,14 +24,14 @@ export function MessReportModal({ target, onClose, onSubmitted }: Props) {
     setSubmitting(true);
     setError(null);
     try {
-      await messApi.submitReport({
+      const res = await messApi.submitReport({
         target_type: target.target_type,
         target_id: target.target_id,
         reason,
         details: details.trim() || undefined,
       });
       setDetails("");
-      onSubmitted?.();
+      onSubmitted?.(Boolean(res.auto_hidden));
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not submit report.");
@@ -86,6 +86,12 @@ export function MessReportModal({ target, onClose, onSubmitted }: Props) {
               </label>
             ))}
           </div>
+
+          {reason === "pii" && target.target_type !== "profile" && (
+            <p className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-[var(--umbil-text)]">
+              For patient safety, PII reports immediately hide this item from the feed pending Umbil moderation review.
+            </p>
+          )}
 
           <div>
             <label className="form-label" htmlFor="mess-report-details">

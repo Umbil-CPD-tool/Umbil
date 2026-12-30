@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabaseService";
 import { getMessRequestUser, isMessAdmin } from "@/lib/mess-room/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { messCommentCreateSchema } from "@/lib/mess-room/validation";
 import { fetchAuthorMap, syncPostReplyCount } from "@/lib/mess-room/server";
 import { buildMessHandle, pickAvatarColor } from "@/lib/mess-room/handle";
@@ -12,6 +13,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const user = await getMessRequestUser(req);
   if (!user) {
     return NextResponse.json({ error: "Please sign in to reply." }, { status: 401 });
+  }
+
+  if (!checkRateLimit(`mess-comment:${user.id}`, 25, 10 * 60 * 1000)) {
+    return NextResponse.json(
+      { error: "You're replying very quickly. Please pause a moment before posting again." },
+      { status: 429 }
+    );
   }
 
   const { id: postId } = await context.params;
@@ -109,6 +117,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       open_to_collaborate: false,
       verified_badge: null,
       avatar_color: pickAvatarColor(user.id),
+      avatar_url: null,
     },
     viewer_has_helpful: false,
     can_delete: true || admin,

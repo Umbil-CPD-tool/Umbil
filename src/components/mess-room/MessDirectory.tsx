@@ -156,7 +156,12 @@ export function MessDirectory({
               <div>
                 <div className="flex items-start gap-3">
                   <Link href={`/mess-room/u/${p.handle}`}>
-                    <MessAvatar name={p.display_name} color={p.avatar_color} size="md" />
+                    <MessAvatar
+                      name={p.display_name}
+                      color={p.avatar_color}
+                      avatarUrl={p.avatar_url}
+                      size="md"
+                    />
                   </Link>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">

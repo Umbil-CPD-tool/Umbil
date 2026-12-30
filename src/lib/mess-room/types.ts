@@ -19,6 +19,8 @@ export type MessProfile = {
   scholar_url: string | null;
   verified_badge: VerifiedBadge;
   avatar_color: string;
+  avatar_url: string | null;
+  charter_accepted_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -47,6 +49,7 @@ export type MessAuthorSummary = Pick<
   | "open_to_collaborate"
   | "verified_badge"
   | "avatar_color"
+  | "avatar_url"
 >;
 
 export type MessPost = {

@@ -17,6 +17,7 @@ const fallbackActor = (id: string): MessAuthorSummary => ({
   open_to_collaborate: false,
   verified_badge: null,
   avatar_color: pickAvatarColor(id),
+  avatar_url: null,
 });
 
 export async function GET(req: NextRequest) {

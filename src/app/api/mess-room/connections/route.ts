@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabaseService";
 import { getMessRequestUser } from "@/lib/mess-room/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { messConnectionCreateSchema } from "@/lib/mess-room/validation";
 import { fetchAuthorMap, getMessSummaryCounts } from "@/lib/mess-room/server";
 import { buildMessHandle, pickAvatarColor } from "@/lib/mess-room/handle";
@@ -77,6 +78,7 @@ export async function GET(req: NextRequest) {
         open_to_collaborate: false,
         verified_badge: null,
         avatar_color: pickAvatarColor(peerId),
+        avatar_url: null,
       },
       unread_count: unreadByConn.get(rec.id) ?? 0,
       last_message_preview: last?.body ?? null,
@@ -91,6 +93,13 @@ export async function POST(req: NextRequest) {
   const user = await getMessRequestUser(req);
   if (!user) {
     return NextResponse.json({ error: "Please sign in to connect." }, { status: 401 });
+  }
+
+  if (!checkRateLimit(`mess-connect:${user.id}`, 20, 15 * 60 * 1000)) {
+    return NextResponse.json(
+      { error: "Too many connection requests right now. Please try again in a few minutes." },
+      { status: 429 }
+    );
   }
 
   let body: unknown;

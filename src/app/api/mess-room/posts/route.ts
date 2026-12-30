@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabaseService";
 import { getMessRequestUser, isMessAdmin } from "@/lib/mess-room/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { messPostCreateSchema } from "@/lib/mess-room/validation";
 import { hydratePosts } from "@/lib/mess-room/server";
 import type { MessPost } from "@/lib/mess-room/types";
@@ -111,6 +112,13 @@ export async function POST(req: NextRequest) {
   const user = await getMessRequestUser(req);
   if (!user) {
     return NextResponse.json({ error: "Please sign in to post in the Mess Room." }, { status: 401 });
+  }
+
+  if (!checkRateLimit(`mess-post:${user.id}`, 8, 15 * 60 * 1000)) {
+    return NextResponse.json(
+      { error: "You've posted several threads recently. Please wait a few minutes before posting again." },
+      { status: 429 }
+    );
   }
 
   const { data: messProfile } = await supabaseService

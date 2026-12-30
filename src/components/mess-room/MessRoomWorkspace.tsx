@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Bookmark,
   BookOpen,
+  ChevronDown,
   Coffee,
   Edit3,
   Handshake,
@@ -16,7 +17,9 @@ import {
   RefreshCw,
   Search,
   Shield,
+  ShieldCheck,
   Sparkles,
+  User,
   UserPlus,
   Users,
   X,
@@ -70,6 +73,9 @@ export function MessRoomWorkspace() {
   const [myProfile, setMyProfile] = useState<MessProfile | null>(null);
   const [bootstrap, setBootstrap] = useState<MessProfileBootstrap | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [openReportsCount, setOpenReportsCount] = useState(0);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const [summary, setSummary] = useState<MessSummaryCounts>({
     pending_requests: 0,
     unread_messages: 0,
@@ -110,12 +116,24 @@ export function MessRoomWorkspace() {
     markMessRoomSeen();
   }, []);
 
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [profileMenuOpen]);
+
   const loadAccountState = useCallback(async () => {
     try {
       const res = await messApi.getMyProfile();
       setMyProfile(res.profile);
       setBootstrap(res.bootstrap);
       setIsAdmin(res.isAdmin);
+      setOpenReportsCount(res.openReportsCount ?? 0);
       setSummary(res.summary);
     } catch (err) {
       console.error(err);
@@ -398,22 +416,19 @@ export function MessRoomWorkspace() {
               <button
                 type="button"
                 onClick={() => setAdminModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-xs font-semibold text-[var(--umbil-muted)] transition-colors hover:border-[var(--umbil-brand-teal)] hover:text-[var(--umbil-brand-teal)]"
+                className="relative inline-flex items-center gap-1.5 rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-xs font-semibold text-[var(--umbil-muted)] transition-colors hover:border-[var(--umbil-brand-teal)] hover:text-[var(--umbil-brand-teal)]"
                 title="Mess Room Pulse & Moderation (Umbil Team)"
               >
                 <Shield size={15} />
                 <span className="hidden sm:inline">Pulse</span>
+                {openReportsCount > 0 && (
+                  <span className="ml-0.5 rounded-full bg-red-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                    {openReportsCount}
+                  </span>
+                )}
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setProfileModalOpen(true)}
-              className="btn btn--outline inline-flex items-center gap-1.5 px-3.5 py-2 text-sm"
-            >
-              <Edit3 size={15} />
-              {myProfile ? "Mess Profile" : "Join Directory"}
-            </button>
             <button
               type="button"
               onClick={() => openComposer()}
@@ -422,6 +437,85 @@ export function MessRoomWorkspace() {
               <Plus size={16} />
               New Thread
             </button>
+
+            {/* Sleek Profile Avatar Logo Menu */}
+            <div ref={profileMenuRef} className="relative">
+              {myProfile ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setProfileMenuOpen((v) => !v)}
+                    className="group flex items-center gap-1.5 rounded-full border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] py-1 pr-2.5 pl-1 transition-all hover:border-[var(--umbil-brand-teal)]"
+                    aria-label="Mess Profile menu"
+                    title={myProfile.display_name}
+                  >
+                    <div className="relative">
+                      <MessAvatar
+                        name={myProfile.display_name}
+                        color={myProfile.avatar_color}
+                        avatarUrl={myProfile.avatar_url}
+                        size="sm"
+                      />
+                      {myProfile.open_to_collaborate && (
+                        <span
+                          title="Open to collaborate"
+                          className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--umbil-surface)] bg-emerald-500"
+                        />
+                      )}
+                    </div>
+                    <ChevronDown
+                      size={14}
+                      className="text-[var(--umbil-muted)] transition-colors group-hover:text-[var(--umbil-brand-teal)]"
+                    />
+                  </button>
+
+                  {profileMenuOpen && (
+                    <div className="absolute right-0 z-[180] mt-2 w-60 overflow-hidden rounded-2xl border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] shadow-xl">
+                      <div className="border-b border-[var(--umbil-divider)] px-4 py-3">
+                        <div className="truncate text-sm font-bold text-[var(--umbil-text)]">
+                          {myProfile.display_name}
+                        </div>
+                        <div className="truncate text-xs text-[var(--umbil-muted)]">
+                          {myProfile.grade || `@${myProfile.handle}`}
+                        </div>
+                      </div>
+                      <div className="p-1.5">
+                        <Link
+                          href={`/mess-room/u/${myProfile.handle}`}
+                          onClick={() => setProfileMenuOpen(false)}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--umbil-text)] hover:bg-[var(--umbil-hover-bg)]"
+                        >
+                          <User size={14} className="text-[var(--umbil-brand-teal)]" />
+                          View my profile
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            setProfileModalOpen(true);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--umbil-text)] hover:bg-[var(--umbil-hover-bg)]"
+                        >
+                          <Edit3 size={14} className="text-[var(--umbil-brand-teal)]" />
+                          Edit profile &amp; photo
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setProfileModalOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-full border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] py-1.5 pr-3.5 pl-1.5 text-xs font-semibold text-[var(--umbil-text)] transition-colors hover:border-[var(--umbil-brand-teal)]"
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-500/15 text-[var(--umbil-brand-teal)]">
+                    <User size={14} />
+                  </span>
+                  Join Directory
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -555,6 +649,14 @@ export function MessRoomWorkspace() {
                   );
                 })}
               </div>
+            </div>
+
+            <div className="rounded-xl border border-[var(--umbil-divider)] bg-[var(--umbil-surface)]/70 p-3 text-[11px] leading-relaxed text-[var(--umbil-muted)]">
+              <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--umbil-text)]">
+                <ShieldCheck size={13} className="text-[var(--umbil-brand-teal)]" />
+                Mess Room Charter
+              </div>
+              Clinician-only · Free forever · Keep all discussions free of patient-identifiable data.
             </div>
           </aside>
 
@@ -779,6 +881,7 @@ export function MessRoomWorkspace() {
                       <MessAvatar
                         name={myProfile.display_name}
                         color={myProfile.avatar_color}
+                        avatarUrl={myProfile.avatar_url}
                         size="md"
                       />
                     </Link>
@@ -808,7 +911,7 @@ export function MessRoomWorkspace() {
                       onClick={handleQuickToggleOpenToCollab}
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
                         myProfile.open_to_collaborate
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          ? "bg-emerald-600 text-white"
                           : "bg-[var(--umbil-hover-bg)] text-[var(--umbil-muted)]"
                       }`}
                     >
@@ -951,6 +1054,7 @@ export function MessRoomWorkspace() {
                         <MessAvatar
                           name={peer.display_name}
                           color={peer.avatar_color}
+                          avatarUrl={peer.avatar_url}
                           size="sm"
                         />
                         <div className="min-w-0">
@@ -1013,6 +1117,7 @@ export function MessRoomWorkspace() {
         onClose={() => setAdminModalOpen(false)}
         onActioned={() => {
           void loadFeed();
+          void loadAccountState();
           setToast("Moderation action saved.");
         }}
       />
@@ -1026,7 +1131,15 @@ export function MessRoomWorkspace() {
       <MessReportModal
         target={reportTarget}
         onClose={() => setReportTarget(null)}
-        onSubmitted={() => setToast("Report submitted to Umbil moderation.")}
+        onSubmitted={(autoHidden) => {
+          if (autoHidden) {
+            void loadFeed();
+            setToast("Item automatically hidden pending clinical safety review.");
+          } else {
+            setToast("Report submitted to Umbil moderation.");
+          }
+          void loadAccountState();
+        }}
       />
 
       <Toast message={toast} onClose={() => setToast(null)} />

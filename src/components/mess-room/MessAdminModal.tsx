@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, EyeOff, Shield, X } from "lucide-react";
+import { CheckCircle2, EyeOff, RotateCcw, Shield, X } from "lucide-react";
 import { messApi } from "@/lib/mess-room/client";
 import type { MessAdminPulse, MessAdminReportRow } from "@/lib/mess-room/types";
 import { formatRelativeTime } from "./MessShared";
@@ -40,7 +40,7 @@ export function MessAdminModal({ open, onClose, onActioned }: Props) {
 
   const handleAction = async (
     reportId: string,
-    action: "hide_and_resolve" | "dismiss" | "mark_reviewed"
+    action: "hide_and_resolve" | "restore_and_dismiss" | "dismiss" | "mark_reviewed"
   ) => {
     setBusyId(reportId);
     try {
@@ -170,7 +170,7 @@ export function MessAdminModal({ open, onClose, onActioned }: Props) {
 
                       {r.status === "open" && (
                         <div className="mt-3 flex flex-wrap gap-2">
-                          {r.target_type !== "profile" && (
+                          {r.target_type !== "profile" && !r.target_preview.startsWith("[Hidden]") && (
                             <button
                               type="button"
                               disabled={busyId === r.id}
@@ -181,6 +181,17 @@ export function MessAdminModal({ open, onClose, onActioned }: Props) {
                               Hide content &amp; resolve
                             </button>
                           )}
+                          {r.target_type !== "profile" && r.target_preview.startsWith("[Hidden]") && (
+                            <button
+                              type="button"
+                              disabled={busyId === r.id}
+                              onClick={() => handleAction(r.id, "restore_and_dismiss")}
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                            >
+                              <RotateCcw size={12} />
+                              Restore &amp; dismiss
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={busyId === r.id}
@@ -188,7 +199,7 @@ export function MessAdminModal({ open, onClose, onActioned }: Props) {
                             className="inline-flex items-center gap-1 rounded-lg border border-[var(--umbil-divider)] px-2.5 py-1 font-semibold text-[var(--umbil-muted)] hover:bg-[var(--umbil-hover-bg)]"
                           >
                             <CheckCircle2 size={12} />
-                            Dismiss
+                            {r.target_preview.startsWith("[Hidden]") ? "Keep hidden & close" : "Dismiss"}
                           </button>
                         </div>
                       )}

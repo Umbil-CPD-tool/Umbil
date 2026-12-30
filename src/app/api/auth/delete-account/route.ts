@@ -117,6 +117,13 @@ export async function DELETE(req: NextRequest) {
       supabaseService.from('mess_posts').delete().eq('author_id', userId),
       supabaseService.from('mess_connections').delete().or(`requester_id.eq.${userId},recipient_id.eq.${userId}`),
       supabaseService.from('mess_profiles').delete().eq('user_id', userId),
+      supabaseService.storage
+        .from('mess-avatars')
+        .list(userId, { limit: 20 })
+        .then(({ data }) => {
+          const paths = (data ?? []).map((f) => `${userId}/${f.name}`);
+          return paths.length > 0 ? supabaseService.storage.from('mess-avatars').remove(paths) : null;
+        }),
       qiaImpactHashes.length > 0
         ? supabaseService.from('qia_anonymised_impact').delete().in('source_hash', qiaImpactHashes)
         : Promise.resolve(),

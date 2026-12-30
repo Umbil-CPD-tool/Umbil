@@ -290,6 +290,7 @@ export function MessThreadView({ threadId }: { threadId: string }) {
             <MessAvatar
               name={comment.author.display_name}
               color={comment.author.avatar_color}
+              avatarUrl={comment.author.avatar_url}
               size="sm"
             />
           </Link>
@@ -470,8 +471,8 @@ export function MessThreadView({ threadId }: { threadId: string }) {
                   maxLength={6000}
                 />
                 {editPiiFlags.length > 0 && (
-                  <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
-                    <AlertTriangle size={14} className="shrink-0" />
+                  <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-[var(--umbil-text)]">
+                    <AlertTriangle size={14} className="shrink-0 text-amber-500" />
                     <span>{MESS_PII_REMINDER}</span>
                   </div>
                 )}

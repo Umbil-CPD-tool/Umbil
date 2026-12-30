@@ -111,11 +111,21 @@ export async function GET(req: NextRequest) {
     getMessSummaryCounts(user.id),
   ]);
 
+  let openReportsCount = 0;
+  if (admin) {
+    const { count } = await supabaseService
+      .from("mess_reports")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "open");
+    openReportsCount = count ?? 0;
+  }
+
   return NextResponse.json({
     profile: (existing as MessProfile | null) ?? null,
     bootstrap,
     isAdmin: admin,
     summary,
+    openReportsCount,
   });
 }
 
@@ -143,7 +153,7 @@ export async function PUT(req: NextRequest) {
   const [{ data: existing }, { data: umbilProfile }] = await Promise.all([
     supabaseService
       .from("mess_profiles")
-      .select("handle, avatar_color")
+      .select("handle, avatar_color, avatar_url, charter_accepted_at")
       .eq("user_id", user.id)
       .maybeSingle(),
     supabaseService
@@ -196,6 +206,10 @@ export async function PUT(req: NextRequest) {
     scholar_url: input.scholar_url,
     verified_badge: verifiedBadge,
     avatar_color: input.avatar_color ?? existing?.avatar_color ?? pickAvatarColor(user.id),
+    avatar_url: input.avatar_url !== undefined ? input.avatar_url : (existing?.avatar_url ?? null),
+    charter_accepted_at:
+      existing?.charter_accepted_at ??
+      (input.accept_charter ? new Date().toISOString() : null),
     updated_at: new Date().toISOString(),
   };
 

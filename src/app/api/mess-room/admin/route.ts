@@ -164,6 +164,7 @@ export async function GET(req: NextRequest) {
         open_to_collaborate: false,
         verified_badge: null,
         avatar_color: pickAvatarColor(r.reporter_id),
+        avatar_url: null,
       },
       target_preview: targetPreview,
       target_href: targetHref,
@@ -203,7 +204,10 @@ export async function PATCH(req: NextRequest) {
 
   const reportId = typeof body.report_id === "string" ? body.report_id : "";
   const action = typeof body.action === "string" ? body.action : "";
-  if (!reportId || !["hide_and_resolve", "dismiss", "mark_reviewed"].includes(action)) {
+  if (
+    !reportId ||
+    !["hide_and_resolve", "restore_and_dismiss", "dismiss", "mark_reviewed"].includes(action)
+  ) {
     return NextResponse.json({ error: "Invalid moderation action." }, { status: 400 });
   }
 
@@ -229,9 +233,22 @@ export async function PATCH(req: NextRequest) {
         .update({ is_hidden: true, updated_at: new Date().toISOString() })
         .eq("id", report.target_id);
     }
+  } else if (action === "restore_and_dismiss") {
+    if (report.target_type === "post") {
+      await supabaseService
+        .from("mess_posts")
+        .update({ is_hidden: false, updated_at: new Date().toISOString() })
+        .eq("id", report.target_id);
+    } else if (report.target_type === "comment") {
+      await supabaseService
+        .from("mess_comments")
+        .update({ is_hidden: false, updated_at: new Date().toISOString() })
+        .eq("id", report.target_id);
+    }
   }
 
-  const nextStatus = action === "dismiss" ? "dismissed" : "reviewed";
+  const nextStatus =
+    action === "dismiss" || action === "restore_and_dismiss" ? "dismissed" : "reviewed";
   await supabaseService
     .from("mess_reports")
     .update({ status: nextStatus })

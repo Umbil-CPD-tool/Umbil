@@ -90,6 +90,7 @@ export function MessPostCard({
             <MessAvatar
               name={post.author.display_name}
               color={post.author.avatar_color}
+              avatarUrl={post.author.avatar_url}
               size="md"
             />
           </Link>
