@@ -10,6 +10,7 @@ import { useCpdStreaks } from "@/hooks/useCpdStreaks";
 import { getChatHistory, ChatConversation } from "@/lib/store";
 import { ChatHistorySearch } from "@/components/home/ChatHistorySearch";
 import { BLOG_SEEN_EVENT, hasSeenBlog, markBlogSeen } from "@/lib/blogSeen";
+import { MESS_ROOM_SEEN_EVENT, hasSeenMessRoom, markMessRoomSeen } from "@/lib/messRoomSeen";
 
 type MobileNavProps = {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
   const [searchOpen, setSearchOpen] = useState(false);
   const [windowWidth, setWindowWidth] = useState(0); 
   const [showBlogNew, setShowBlogNew] = useState(false);
+  const [showMessRoomNew, setShowMessRoomNew] = useState(false);
   
   const { currentStreak, loading: streaksLoading, hasLoggedThisWeek } = useCpdStreaks();
 
@@ -54,18 +56,32 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
   }, [email, userEmail, isOpen]);
 
   useEffect(() => {
-    if (isOpen) setShowBlogNew(!hasSeenBlog());
+    if (isOpen) {
+      setShowBlogNew(!hasSeenBlog());
+      setShowMessRoomNew(!hasSeenMessRoom());
+    }
   }, [isOpen]);
 
   useEffect(() => {
     const handleBlogSeen = () => setShowBlogNew(false);
+    const handleMessRoomSeen = () => setShowMessRoomNew(false);
     window.addEventListener(BLOG_SEEN_EVENT, handleBlogSeen);
-    return () => window.removeEventListener(BLOG_SEEN_EVENT, handleBlogSeen);
+    window.addEventListener(MESS_ROOM_SEEN_EVENT, handleMessRoomSeen);
+    return () => {
+      window.removeEventListener(BLOG_SEEN_EVENT, handleBlogSeen);
+      window.removeEventListener(MESS_ROOM_SEEN_EVENT, handleMessRoomSeen);
+    };
   }, []);
 
   const handleBlogClick = () => {
     markBlogSeen();
     setShowBlogNew(false);
+    onClose();
+  };
+
+  const handleMessRoomClick = () => {
+    markMessRoomSeen();
+    setShowMessRoomNew(false);
     onClose();
   };
 
@@ -95,6 +111,7 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
     { href: "/profile", label: "Profile" },
     { href: "/pdp", label: "PDP" },
     { href: "/psq", label: "Appraisals" },
+    { href: "/mess-room", label: "Mess Room", isNew: showMessRoomNew },
   ];
 
   const historyLimit = windowWidth < 768 ? 5 : 10;
@@ -127,8 +144,14 @@ export default function MobileNav({ isOpen, onClose, userEmail }: MobileNavProps
 
             <nav className="nav-group">
                 {coreLinks.map((item) => (
-                    <a key={item.href} href={item.href} className={`nav-item ${pathname === item.href ? "active" : ""}`} onClick={onClose}>
+                    <a
+                        key={item.href}
+                        href={item.href}
+                        className={`nav-item ${pathname === item.href || pathname.startsWith(`${item.href}/`) ? "active" : ""}`}
+                        onClick={item.href === "/mess-room" ? handleMessRoomClick : onClose}
+                    >
                         {item.label}
+                        {item.isNew && <span className="footer-new-pill">New</span>}
                     </a>
                 ))}
             </nav>

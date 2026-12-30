@@ -109,6 +109,13 @@ export async function DELETE(req: NextRequest) {
         ? supabaseService.from('teaching_feedback_responses').delete().in('form_id', teachingFormIds)
         : Promise.resolve(),
       supabaseService.from('qia_entries').delete().eq('user_id', userId),
+      supabaseService.from('mess_messages').delete().eq('sender_id', userId),
+      supabaseService.from('mess_reactions').delete().eq('user_id', userId),
+      supabaseService.from('mess_reports').delete().eq('reporter_id', userId),
+      supabaseService.from('mess_comments').delete().eq('author_id', userId),
+      supabaseService.from('mess_posts').delete().eq('author_id', userId),
+      supabaseService.from('mess_connections').delete().or(`requester_id.eq.${userId},recipient_id.eq.${userId}`),
+      supabaseService.from('mess_profiles').delete().eq('user_id', userId),
       qiaImpactHashes.length > 0
         ? supabaseService.from('qia_anonymised_impact').delete().in('source_hash', qiaImpactHashes)
         : Promise.resolve(),
