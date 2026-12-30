@@ -1,5 +1,6 @@
 import type { CycleComparison } from "./stats";
 import { formatPercent, formatStat } from "./stats";
+import { inferCustomQiaPlan, type InferredCustomPlan } from "./presets";
 
 export type QiaCoachMode =
   | "draft_plan"
@@ -8,26 +9,18 @@ export type QiaCoachMode =
   | "reflection_questions"
   | "polish_wording";
 
-export type DraftPlanFallback = {
-  smartAim: string;
-  measurableOutcomes: string;
-  dataCollectionSchema: string;
-};
+export type DraftPlanFallback = InferredCustomPlan;
 
-export const fallbackDraftPlan = (problem: string): DraftPlanFallback => {
-  const trimmed = problem.trim() || "the local process you described";
-  return {
-    smartAim: `Improve the reliability of ${trimmed} over the next 4 weeks, measuring a clearly defined numeric outcome on at least 10 consecutive cases before the change and 10 consecutive cases after it.`,
-    measurableOutcomes:
-      "Primary: a single numeric measure collected the same way in Cycle 1 and Cycle 2 (time in minutes, yes/no compliance, a 1-5 score, or a count). Optional secondary: a 1-5 completeness or confidence score.",
-    dataCollectionSchema:
-      "Log one anonymised row per case: case number, primary measure, optional secondary score, optional category, brief note with no patient identifiers.",
-  };
-};
+export const fallbackDraftPlan = (problem: string): DraftPlanFallback =>
+  inferCustomQiaPlan(problem);
 
-export const fallbackRefineAim = (smartAim: string): string => {
+export const fallbackRefineAim = (smartAim: string): { critique: string; suggestedRewrite: string } => {
   const current = smartAim.trim() || "your current aim";
-  return `The aim "${current}" needs a named measure, a target, a sample, and a time frame. Example: reduce median time per case by 20% within 4 weeks, using 10 baseline cases and 10 post-intervention cases, logged with the same definition each time.`;
+  return {
+    critique: `Check that "${current}" names a specific measure, a numeric target, a sample size across Cycle 1 and Cycle 2, and a clear timeframe.`,
+    suggestedRewrite:
+      "Increase compliance with the target clinical standard to at least 90% within 4 weeks, measured across 10 consecutive baseline cases and 10 consecutive post-intervention cases.",
+  };
 };
 
 export const fallbackDataSummary = (comparison: CycleComparison, unit: string): string => {

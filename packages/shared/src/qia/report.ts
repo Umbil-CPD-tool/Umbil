@@ -94,7 +94,10 @@ export const buildQiaReport = (input: {
       earlyBarriers: project.intervention_details.earlyBarriers || "Not recorded.",
     },
     comparisonRows: comparisonTableRows(comparison, project.metric_config),
-    changeSummary: `${comparison.headlineLabel} change ${formatStat(comparison.absoluteChange)} ${project.metric_config.type === "compliance" ? "percentage points" : unit}. Percentage change ${formatPercent(comparison.percentChange)}. Status: ${QIA_STATUS_LABELS[project.status]}.`,
+    changeSummary:
+      project.metric_config.type === "compliance"
+        ? `Compliance change: ${formatStat(comparison.absoluteChange, 1)} percentage points (relative change ${formatPercent(comparison.percentChange)}). Status: ${QIA_STATUS_LABELS[project.status]}.`
+        : `${comparison.headlineLabel} change ${formatStat(comparison.absoluteChange)} ${unit}. Percentage change ${formatPercent(comparison.percentChange)}. Status: ${QIA_STATUS_LABELS[project.status]}.`,
     sampleNote: comparison.sampleNote,
     chart: {
       baselineMean: displayMetricValue(comparison.baselineHeadline, project.metric_config.type) ?? 0,
@@ -112,7 +115,12 @@ export const buildQiaReport = (input: {
       .map((entry) => ({
         cycle: entry.cycle === "baseline" ? "Cycle 1" : "Cycle 2",
         caseNumber: entry.case_number,
-        value: `${formatStat(Number(entry.value_numeric))} ${unit}`,
+        value:
+          project.metric_config.type === "compliance"
+            ? Number(entry.value_numeric) === 1
+              ? "Yes"
+              : "No"
+            : `${formatStat(Number(entry.value_numeric))} ${unit}`,
         category: entry.category_label?.trim() || "—",
         note: entry.note || "—",
         secondary:

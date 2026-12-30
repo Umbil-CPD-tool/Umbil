@@ -1,14 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Download, ExternalLink, Loader2, Printer, Sparkles } from "lucide-react";
+import {
+  ArrowLeft,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  Loader2,
+  MessageSquare,
+  Printer,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { addCPD, addPDP } from "@/lib/store";
 import { getMyProfile } from "@/lib/profile";
 import { QiaEntryLogger } from "./QiaEntryLogger";
 import { QiaComparisonChart } from "./QiaComparisonChart";
+import { QiaRunChart } from "./QiaRunChart";
 import { qiaAuthHeaders } from "@/lib/qia/client";
 import { getQiaTemplate, isUmbilImpactTemplate, LEGACY_CLINICAL_QUERY_SMART_AIM } from "@/lib/qia/templates";
 import { normalizeEntry, normalizeProject } from "@/lib/qia/normalize";
@@ -37,7 +50,14 @@ import {
   type QiaReflection,
 } from "@/lib/qia/types";
 import { entrySchema, parseOrError } from "@/lib/qia/validation";
-import { QIA_IMPACT_SHARE_COPY, QIA_STEP_GUIDES, reflectionHasContent } from "@umbil/shared";
+import {
+  evaluateSmartAim,
+  getQiaStepGuide,
+  QIA_IMPACT_SHARE_COPY,
+  QIA_INTERVENTION_IDEAS,
+  QIA_ROLE_SUGGESTIONS,
+  reflectionHasContent,
+} from "@umbil/shared";
 import { syncSharedQiaImpact } from "@/lib/qia/impactSync";
 
 const STEPS = [
@@ -50,27 +70,52 @@ const STEPS = [
   "Export",
 ];
 
+const defaultUnitForType = (type: QiaMetricType): string => {
+  if (type === "duration") return "minutes";
+  if (type === "compliance") return "%";
+  if (type === "score") return "score";
+  return "count";
+};
+
+const defaultLabelForType = (type: QiaMetricType): string => {
+  if (type === "duration") return "Time per case";
+  if (type === "compliance") return "Standard met (Yes/No)";
+  if (type === "score") return "Quality score (1-5)";
+  return "Events per case";
+};
+
 export const QiaWorkspace = () => {
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
+  const topAnchorRef = useRef<HTMLDivElement | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
   const [project, setProject] = useState<QiaProject | null>(null);
   const [entries, setEntries] = useState<QiaEntry[]>([]);
   const [step, setStep] = useState(1);
   const [clinicianName, setClinicianName] = useState("Clinician");
   const [coachText, setCoachText] = useState("");
+  const [suggestedRewrite, setSuggestedRewrite] = useState("");
   const [summaryText, setSummaryText] = useState("");
   const [questions, setQuestions] = useState<string[]>([]);
   const [aiBusy, setAiBusy] = useState(false);
   const [consentBusy, setConsentBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [cpdMinutes, setCpdMinutes] = useState(30);
+  const [cpdMinutes, setCpdMinutes] = useState(60);
   const [logSaved, setLogSaved] = useState(false);
   const [pdpSaved, setPdpSaved] = useState(false);
   const [impactNotice, setImpactNotice] = useState("");
+  const [previousReflection, setPreviousReflection] = useState<
+    Partial<Record<keyof QiaReflection, string>>
+  >({});
+
+  const updateProjectDraft = (next: QiaProject) => {
+    setProject(next);
+    setIsDirty(true);
+  };
 
   const load = useCallback(async () => {
     const {
@@ -119,6 +164,7 @@ export const QiaWorkspace = () => {
     setProject(nextProject);
     setEntries(nextEntries);
     setStep(nextProject.current_step || 1);
+    setIsDirty(false);
     const profile = await getMyProfile();
     if (profile?.full_name) setClinicianName(profile.full_name);
     if (nextProject.consent_shared) {
@@ -138,6 +184,11 @@ export const QiaWorkspace = () => {
   const comparison = useMemo(
     () => (project ? compareCycles(entries, project.metric_config) : null),
     [entries, project]
+  );
+
+  const smartCheck = useMemo(
+    () => evaluateSmartAim(project?.smart_aim),
+    [project?.smart_aim]
   );
 
   const persistProject = async (patch: Partial<QiaProject> & { current_step?: number }) => {
@@ -179,10 +230,21 @@ export const QiaWorkspace = () => {
       return;
     }
     setProject({ ...merged, status, current_step: patch.current_step ?? step });
+    setIsDirty(false);
+  };
+
+  const scrollToTop = () => {
+    topAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      const mainEl = document.querySelector("main");
+      mainEl?.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const goToStep = async (next: number) => {
     setStep(next);
+    scrollToTop();
     await persistProject({ current_step: next });
   };
 
@@ -403,20 +465,34 @@ export const QiaWorkspace = () => {
     );
   }
 
+  const isCompliance = project.metric_config.type === "compliance";
+  const statDigits = isCompliance ? 1 : 2;
   const baselineMean = runningHeadline(valuesForCycle(entries, "baseline"), project.metric_config.type);
   const postMean = runningHeadline(valuesForCycle(entries, "post"), project.metric_config.type);
   const resultsReady = comparison.baseline.n > 0 && comparison.post.n > 0;
   const impactReady =
     comparison.baseline.n >= QIA_IMPACT_MIN_CYCLE_N && comparison.post.n >= QIA_IMPACT_MIN_CYCLE_N;
   const postCount = entries.filter((entry) => entry.cycle === "post").length;
+  const stepGuide = getQiaStepGuide(
+    step,
+    project.metric_config.type,
+    isUmbilImpactTemplate(project.template_key)
+  );
+
+  const runningMetricDescriptor =
+    project.metric_config.type === "duration"
+      ? "median"
+      : project.metric_config.type === "compliance"
+        ? "compliance rate"
+        : "average";
 
   return (
-    <section className="bg-[var(--umbil-bg)] min-h-screen pb-20">
+    <section ref={topAnchorRef} className="bg-[var(--umbil-bg)] min-h-screen pb-20">
       <div className="container mx-auto max-w-[1000px] px-5 py-8">
         <Link href="/psq?tab=qia" className="inline-flex items-center gap-2 text-[var(--umbil-muted)] hover:text-[var(--umbil-brand-teal)] text-sm font-medium mb-4">
           <ArrowLeft size={16} /> Back to Appraisals
         </Link>
-        <div className="flex justify-between items-start gap-4 mb-6">
+        <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-[var(--umbil-text)]">{project.title}</h1>
             <p className="text-sm text-[var(--umbil-muted)] mt-1">
@@ -424,16 +500,31 @@ export const QiaWorkspace = () => {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs text-[var(--umbil-muted)]">{saving ? "Saving…" : "Saved"}</span>
-            <button type="button" onClick={() => void persistProject({})} className="btn btn--outline text-sm">
+            {saving ? (
+              <span className="text-xs font-medium text-[var(--umbil-muted)]">Saving…</span>
+            ) : isDirty ? (
+              <span className="rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                Unsaved changes
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <Check size={13} /> Saved
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => void persistProject({})}
+              disabled={saving}
+              className="btn btn--outline text-sm"
+            >
               {saving ? "Saving…" : "Save progress"}
             </button>
           </div>
         </div>
 
         <div className="rounded-xl border border-[var(--umbil-brand-teal)]/20 bg-[var(--umbil-brand-teal)]/5 p-4 mb-6">
-          <p className="font-bold text-[var(--umbil-text)]">{QIA_STEP_GUIDES[step - 1]?.title}</p>
-          <p className="text-sm text-[var(--umbil-muted)] mt-1">{QIA_STEP_GUIDES[step - 1]?.body}</p>
+          <p className="font-bold text-[var(--umbil-text)]">{stepGuide.title}</p>
+          <p className="text-sm text-[var(--umbil-muted)] mt-1">{stepGuide.body}</p>
         </div>
 
         <div className="flex flex-wrap gap-2 mb-8">
@@ -444,10 +535,10 @@ export const QiaWorkspace = () => {
                 key={label}
                 type="button"
                 onClick={() => void goToStep(number)}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold ${
+                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
                   step === number
-                    ? "bg-[var(--umbil-brand-teal)] text-white"
-                    : "bg-[var(--umbil-surface)] text-[var(--umbil-muted)] border border-[var(--umbil-divider)]"
+                    ? "bg-[var(--umbil-brand-teal)] text-white shadow-xs"
+                    : "bg-[var(--umbil-surface)] text-[var(--umbil-muted)] border border-[var(--umbil-divider)] hover:border-[var(--umbil-brand-teal)]"
                 }`}
               >
                 {number}. {label}
@@ -457,138 +548,346 @@ export const QiaWorkspace = () => {
         </div>
 
         {step === 1 && (
-          <div className="space-y-4 bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6">
+          <div className="space-y-5 bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6">
             <label className="block text-sm">
-              <span className="font-semibold">Title</span>
+              <span className="font-semibold">Project title</span>
               <input
                 value={project.title}
-                onChange={(event) => setProject({ ...project, title: event.target.value })}
-                className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+                onChange={(event) => updateProjectDraft({ ...project, title: event.target.value })}
+                className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
               />
             </label>
-            <label className="block text-sm">
-              <span className="font-semibold">Clinical setting / role</span>
-              <input
-                value={project.role_label ?? ""}
-                onChange={(event) => setProject({ ...project, role_label: event.target.value })}
-                placeholder="GP, Registrar, Hospital Doctor"
-                className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
-              />
-            </label>
+
+            <div>
+              <label className="block text-sm">
+                <span className="font-semibold">Clinical setting / role</span>
+                <input
+                  value={project.role_label ?? ""}
+                  onChange={(event) => updateProjectDraft({ ...project, role_label: event.target.value })}
+                  placeholder="e.g. GP, Ward Nurse, FY2, Pharmacist, Medical Student"
+                  className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
+                />
+              </label>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {QIA_ROLE_SUGGESTIONS.map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    onClick={() => updateProjectDraft({ ...project, role_label: role })}
+                    className="rounded-full border border-[var(--umbil-divider)] px-2.5 py-0.5 text-xs text-[var(--umbil-muted)] hover:border-[var(--umbil-brand-teal)] hover:text-[var(--umbil-brand-teal)]"
+                  >
+                    {role}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <label className="block text-sm">
               <span className="font-semibold">Problem description</span>
               <textarea
                 value={project.problem ?? ""}
-                onChange={(event) => setProject({ ...project, problem: event.target.value })}
-                rows={4}
-                className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+                onChange={(event) => updateProjectDraft({ ...project, problem: event.target.value })}
+                rows={3}
+                placeholder="Describe the local clinical or workflow gap in 1–2 plain sentences..."
+                className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
               />
             </label>
-            <label className="block text-sm">
-              <span className="font-semibold">SMART aim</span>
-              <textarea
-                value={project.smart_aim ?? ""}
-                onChange={(event) => setProject({ ...project, smart_aim: event.target.value })}
-                rows={4}
-                className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="font-semibold">Measurable outcomes</span>
-              <textarea
-                value={project.metric_config.measurableOutcomes ?? ""}
-                onChange={(event) =>
-                  setProject({
-                    ...project,
-                    metric_config: { ...project.metric_config, measurableOutcomes: event.target.value },
-                  })
-                }
-                rows={2}
-                className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="font-semibold">Data collection notes</span>
-              <textarea
-                value={project.metric_config.dataCollectionSchema ?? ""}
-                onChange={(event) =>
-                  setProject({
-                    ...project,
-                    metric_config: { ...project.metric_config, dataCollectionSchema: event.target.value },
-                  })
-                }
-                rows={2}
-                className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
-              />
-            </label>
+
+            <div>
+              <label className="block text-sm">
+                <span className="font-semibold">SMART aim</span>
+                <textarea
+                  value={project.smart_aim ?? ""}
+                  onChange={(event) => updateProjectDraft({ ...project, smart_aim: event.target.value })}
+                  rows={3}
+                  placeholder="e.g. Increase documented VTE risk assessment compliance within 24h to at least 90% within 4 weeks across 10 baseline and 10 post-intervention admissions."
+                  className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
+                />
+              </label>
+
+              {/* Live IHI SMART Aim Checklist */}
+              <div className="mt-2 rounded-xl border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] p-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      ["Specific", smartCheck.specific],
+                      ["Measurable", smartCheck.measurable],
+                      ["Achievable (Sample)", smartCheck.achievable],
+                      ["Relevant", smartCheck.relevant],
+                      ["Time-bound", smartCheck.timeBound],
+                    ] as const
+                  ).map(([label, ok]) => (
+                    <span
+                      key={label}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        ok
+                          ? "bg-emerald-600/15 text-emerald-700 dark:text-emerald-300"
+                          : "bg-[var(--umbil-hover-bg)] text-[var(--umbil-muted)]"
+                      }`}
+                    >
+                      {ok && <Check size={11} />}
+                      {label}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-xs text-[var(--umbil-muted)]">{smartCheck.tip}</p>
+              </div>
+            </div>
+
+            {/* Measure & Balancing Configuration */}
+            <div className="rounded-xl border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[var(--umbil-text)]">
+                  Measure &amp; Data Collection Setup
+                </h3>
+                {entries.length > 0 && (
+                  <span className="text-[11px] text-[var(--umbil-muted)]">
+                    Metric type locked after logging cases
+                  </span>
+                )}
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="block text-sm">
+                  <span className="font-semibold">Target metric type</span>
+                  <select
+                    value={project.metric_config.type}
+                    disabled={entries.length > 0}
+                    title={
+                      entries.length > 0
+                        ? "Metric type is locked after cases are logged so Cycle 1 and Cycle 2 stay comparable."
+                        : undefined
+                    }
+                    onChange={(event) => {
+                      const type = event.target.value as QiaMetricType;
+                      const currentLabel = project.metric_config.primaryLabel;
+                      const shouldSwapLabel =
+                        !currentLabel ||
+                        currentLabel === "Time per case" ||
+                        currentLabel === "Standard met (Yes/No)" ||
+                        currentLabel === "Quality score (1-5)" ||
+                        currentLabel === "Events per case";
+                      updateProjectDraft({
+                        ...project,
+                        metric_config: {
+                          ...project.metric_config,
+                          type,
+                          primaryLabel: shouldSwapLabel ? defaultLabelForType(type) : currentLabel,
+                          unit: defaultUnitForType(type),
+                          lowerIsBetter: type === "duration" || type === "count",
+                        },
+                      });
+                    }}
+                    className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-sm disabled:opacity-60"
+                  >
+                    {QIA_METRIC_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {QIA_METRIC_LABELS[type]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block text-sm">
+                  <span className="font-semibold">Primary measure label</span>
+                  <input
+                    value={project.metric_config.primaryLabel}
+                    onChange={(event) =>
+                      updateProjectDraft({
+                        ...project,
+                        metric_config: { ...project.metric_config, primaryLabel: event.target.value },
+                      })
+                    }
+                    placeholder="e.g. VTE assessment completed within 24h"
+                    maxLength={80}
+                    className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-sm"
+                  />
+                </label>
+
+                <label className="block text-sm">
+                  <span className="font-semibold">Goal direction</span>
+                  <select
+                    value={project.metric_config.lowerIsBetter ? "lower" : "higher"}
+                    onChange={(event) =>
+                      updateProjectDraft({
+                        ...project,
+                        metric_config: {
+                          ...project.metric_config,
+                          lowerIsBetter: event.target.value === "lower",
+                        },
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-sm"
+                  >
+                    <option value="higher">Higher is better (e.g. compliance %, quality score)</option>
+                    <option value="lower">Lower is better (e.g. minutes, waiting time, errors)</option>
+                  </select>
+                </label>
+
+                <label className="block text-sm">
+                  <span className="font-semibold">Target sample size per cycle</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={project.target_sample_size}
+                    onChange={(event) =>
+                      updateProjectDraft({
+                        ...project,
+                        target_sample_size: Number(event.target.value) || 1,
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-sm"
+                  />
+                </label>
+
+                <label className="block text-sm">
+                  <span className="font-semibold">Balancing / secondary 1–5 score (optional)</span>
+                  <input
+                    value={project.metric_config.secondaryLabel ?? ""}
+                    onChange={(event) =>
+                      updateProjectDraft({
+                        ...project,
+                        metric_config: {
+                          ...project.metric_config,
+                          secondaryLabel: event.target.value || undefined,
+                        },
+                      })
+                    }
+                    placeholder="e.g. Documentation clarity (1-5) or Confidence (1-5)"
+                    maxLength={80}
+                    className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-sm"
+                  />
+                </label>
+
+                <label className="block text-sm">
+                  <span className="font-semibold">Case category label (optional)</span>
+                  <input
+                    value={project.metric_config.categoryLabel ?? ""}
+                    onChange={(event) =>
+                      updateProjectDraft({
+                        ...project,
+                        metric_config: {
+                          ...project.metric_config,
+                          categoryLabel: event.target.value || undefined,
+                        },
+                      })
+                    }
+                    placeholder="e.g. Ward / Shift, Urgency, Medication class"
+                    maxLength={80}
+                    className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-sm"
+                  />
+                </label>
+              </div>
+
+              {project.metric_config.categoryLabel && (
+                <label className="block text-sm">
+                  <span className="font-semibold">Quick category chips (comma-separated, optional)</span>
+                  <input
+                    value={(project.metric_config.categoryQuickChips ?? []).join(", ")}
+                    onChange={(event) => {
+                      const chips = event.target.value
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                        .slice(0, 8);
+                      updateProjectDraft({
+                        ...project,
+                        metric_config: {
+                          ...project.metric_config,
+                          categoryQuickChips: chips.length > 0 ? chips : undefined,
+                        },
+                      });
+                    }}
+                    placeholder="e.g. Day shift, Night shift, Weekend, AMU"
+                    className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-sm"
+                  />
+                </label>
+              )}
+            </div>
+
             <div className="grid sm:grid-cols-2 gap-3">
               <label className="block text-sm">
-                <span className="font-semibold">Target metric type</span>
-                <select
-                  value={project.metric_config.type}
-                  disabled={entries.length > 0}
-                  title={entries.length > 0 ? "Metric type is locked after cases are logged so Cycle 1 and Cycle 2 stay comparable." : undefined}
-                  onChange={(event) => {
-                    const type = event.target.value as QiaMetricType;
-                    setProject({
+                <span className="font-semibold">Measurable outcomes</span>
+                <textarea
+                  value={project.metric_config.measurableOutcomes ?? ""}
+                  onChange={(event) =>
+                    updateProjectDraft({
                       ...project,
                       metric_config: {
                         ...project.metric_config,
-                        type,
-                        unit:
-                          type === "duration"
-                            ? "minutes"
-                            : type === "compliance"
-                              ? "%"
-                              : type === "score"
-                                ? "score"
-                                : "count",
-                        lowerIsBetter: type === "duration",
+                        measurableOutcomes: event.target.value,
                       },
-                    });
-                  }}
-                  className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2 disabled:opacity-60"
-                >
-                  {QIA_METRIC_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {QIA_METRIC_LABELS[type]}
-                    </option>
-                  ))}
-                </select>
+                    })
+                  }
+                  rows={3}
+                  className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
+                />
               </label>
               <label className="block text-sm">
-                <span className="font-semibold">Target sample size per cycle</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={200}
-                  value={project.target_sample_size}
+                <span className="font-semibold">Data collection plan</span>
+                <textarea
+                  value={project.metric_config.dataCollectionSchema ?? ""}
                   onChange={(event) =>
-                    setProject({ ...project, target_sample_size: Number(event.target.value) || 1 })
+                    updateProjectDraft({
+                      ...project,
+                      metric_config: {
+                        ...project.metric_config,
+                        dataCollectionSchema: event.target.value,
+                      },
+                    })
                   }
-                  className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+                  rows={3}
+                  className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
                 />
               </label>
             </div>
-            <button
-              type="button"
-              disabled={aiBusy}
-              onClick={async () => {
-                const json = await callCoach("refine_aim", {
-                  title: project.title,
-                  smartAim: project.smart_aim,
-                  metricType: project.metric_config.type,
-                });
-                if (json?.critique) setCoachText(json.critique);
-              }}
-              className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm"
-            >
-              {aiBusy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-              {aiBusy ? "Checking your aim…" : "AI QIA Coach: Refine Aim & Measures"}
-            </button>
-            {coachText && (
-              <p className="text-sm bg-[var(--umbil-hover-bg)] rounded-lg p-3 text-[var(--umbil-text)]">{coachText}</p>
-            )}
+
+            <div className="space-y-3">
+              <button
+                type="button"
+                disabled={aiBusy}
+                onClick={async () => {
+                  const json = await callCoach("refine_aim", {
+                    title: project.title,
+                    smartAim: project.smart_aim,
+                    metricType: project.metric_config.type,
+                  });
+                  if (json?.critique) setCoachText(json.critique);
+                  if (json?.suggestedRewrite) setSuggestedRewrite(json.suggestedRewrite);
+                }}
+                className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm"
+              >
+                {aiBusy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                {aiBusy ? "Checking your aim…" : "AI QIA Coach: Refine Aim & Measures"}
+              </button>
+
+              {coachText && (
+                <div className="rounded-xl border border-[var(--umbil-divider)] bg-[var(--umbil-hover-bg)] p-4 text-sm text-[var(--umbil-text)] space-y-2">
+                  <p>{coachText}</p>
+                  {suggestedRewrite && (
+                    <div className="rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] p-3 space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[var(--umbil-brand-teal)]">
+                        Suggested SMART aim rewrite
+                      </p>
+                      <p className="text-xs leading-relaxed text-[var(--umbil-text)]">{suggestedRewrite}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateProjectDraft({ ...project, smart_aim: suggestedRewrite });
+                          setSuggestedRewrite("");
+                          setCoachText("");
+                        }}
+                        className="btn btn--primary px-3 py-1.5 text-xs"
+                      >
+                        Apply suggested rewrite
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <button type="button" onClick={() => void goToStep(2)} className="btn btn--primary">
               Save and continue
             </button>
@@ -607,7 +906,7 @@ export const QiaWorkspace = () => {
               onSave={(draft) => saveEntry("baseline", draft)}
               onDelete={deleteEntry}
             />
-            <button type="button" onClick={() => void goToStep(3)} className="btn btn--outline mt-6">
+            <button type="button" onClick={() => void goToStep(3)} className="btn btn--primary mt-6">
               Continue to intervention
             </button>
           </div>
@@ -616,7 +915,7 @@ export const QiaWorkspace = () => {
         {step === 3 && (
           <InterventionStep
             project={project}
-            setProject={setProject}
+            setProject={updateProjectDraft}
             onContinue={() => void goToStep(4)}
           />
         )}
@@ -625,7 +924,7 @@ export const QiaWorkspace = () => {
           <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6 space-y-4">
             <h2 className="text-xl font-bold">Repeat Measurements (Cycle 2)</h2>
             {project.template_key === "referral_writer" && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 space-y-2">
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-sm text-[var(--umbil-text)] space-y-2">
                 <p>Open Referral Writer while you time Cycle 2 cases. Free accounts get 1 Referral Writer draft a month. Start a 7-day Umbil Pro trial (if eligible) or upgrade to Pro/Student if you need enough runs for this cycle.</p>
                 <a
                   href="/dashboard?tool=referral"
@@ -651,10 +950,18 @@ export const QiaWorkspace = () => {
               </div>
             )}
             {postCount > 0 && (
-              <div className="rounded-xl border border-[var(--umbil-brand-teal)]/20 bg-[var(--umbil-brand-teal)]/5 p-4 text-sm">
-                Cycle 2 running {project.metric_config.type === "duration" ? "median" : "average"}: <strong>{formatMetricStat(postMean, project.metric_config.type)}</strong> {project.metric_config.unit}
+              <div className="rounded-xl border border-[var(--umbil-brand-teal)]/25 bg-[var(--umbil-brand-teal)]/8 p-4 text-sm">
+                Cycle 2 {runningMetricDescriptor}:{" "}
+                <strong>
+                  {formatMetricStat(postMean, project.metric_config.type, statDigits)}
+                  {isCompliance ? "%" : ` ${project.metric_config.unit}`}
+                </strong>
                 {" · "}
-                Cycle 1 baseline {project.metric_config.type === "duration" ? "median" : "average"}: <strong>{formatMetricStat(baselineMean, project.metric_config.type)}</strong> {project.metric_config.unit}
+                Cycle 1 baseline {runningMetricDescriptor}:{" "}
+                <strong>
+                  {formatMetricStat(baselineMean, project.metric_config.type, statDigits)}
+                  {isCompliance ? "%" : ` ${project.metric_config.unit}`}
+                </strong>
               </div>
             )}
             <QiaEntryLogger
@@ -666,7 +973,7 @@ export const QiaWorkspace = () => {
               onSave={(draft) => saveEntry("post", draft)}
               onDelete={deleteEntry}
             />
-            <button type="button" onClick={() => void goToStep(5)} className="btn btn--outline">
+            <button type="button" onClick={() => void goToStep(5)} className="btn btn--primary">
               Continue to results
             </button>
           </div>
@@ -674,11 +981,25 @@ export const QiaWorkspace = () => {
 
         {step === 5 && (
           <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6 space-y-5">
-            <h2 className="text-xl font-bold">Results Comparison & Analysis</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-bold">Results Comparison &amp; Analysis</h2>
+              {comparison.improved !== null && resultsReady && (
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-bold ${
+                    comparison.improved
+                      ? "bg-emerald-600/15 text-emerald-700 dark:text-emerald-300"
+                      : "bg-[var(--umbil-hover-bg)] text-[var(--umbil-muted)]"
+                  }`}
+                >
+                  {comparison.improved ? "Moved toward aim" : "No improvement yet"}
+                </span>
+              )}
+            </div>
+
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-[var(--umbil-muted)]">
+                  <tr className="text-left text-[var(--umbil-muted)] border-b border-[var(--umbil-divider)]">
                     <th className="py-2">Measure</th>
                     <th>Cycle 1</th>
                     <th>Cycle 2</th>
@@ -686,32 +1007,68 @@ export const QiaWorkspace = () => {
                 </thead>
                 <tbody>
                   {comparisonTableRows(comparison, project.metric_config).map((row) => (
-                    <tr key={row.label}>
-                      <td className="py-1">{row.label}</td>
+                    <tr key={row.label} className="border-b border-[var(--umbil-divider)]/50">
+                      <td className="py-2 font-medium">{row.label}</td>
                       <td>{row.baseline}</td>
-                      <td>{row.post}</td>
+                      <td className="font-semibold">{row.post}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="text-sm">
-              {comparison.headlineLabel} change: <strong>{formatStat(comparison.absoluteChange)}</strong> {project.metric_config.type === "compliance" ? "percentage points" : project.metric_config.unit}.
-              Percentage change: <strong>{formatPercent(comparison.percentChange)}</strong>.
+
+            <p className="text-sm leading-relaxed">
+              {isCompliance ? (
+                <>
+                  Absolute compliance change:{" "}
+                  <strong>
+                    {comparison.absoluteChange !== null && comparison.absoluteChange > 0 ? "+" : ""}
+                    {formatStat(comparison.absoluteChange, 1)} percentage points
+                  </strong>
+                  {comparison.percentChange !== null && (
+                    <>
+                      {" "}
+                      <span className="text-[var(--umbil-muted)]">
+                        (relative change {formatPercent(comparison.percentChange)})
+                      </span>
+                    </>
+                  )}
+                  .
+                </>
+              ) : (
+                <>
+                  {comparison.headlineLabel} change:{" "}
+                  <strong>{formatStat(comparison.absoluteChange)}</strong> {project.metric_config.unit}.
+                  Percentage change: <strong>{formatPercent(comparison.percentChange)}</strong>.
+                </>
+              )}
               {comparison.secondary ? (
                 <>
                   {" "}
-                  {comparison.secondary.label}: <strong>{formatStat(comparison.secondary.baselineMean)}</strong> → <strong>{formatStat(comparison.secondary.postMean)}</strong>.
+                  {comparison.secondary.label}:{" "}
+                  <strong>{formatStat(comparison.secondary.baselineMean)}</strong> →{" "}
+                  <strong>{formatStat(comparison.secondary.postMean)}</strong>.
                 </>
               ) : null}
             </p>
-            <p className="text-sm text-[var(--umbil-muted)]">{comparison.sampleNote}</p>
+            <p className="text-xs text-[var(--umbil-muted)]">{comparison.sampleNote}</p>
+
+            {/* Case-by-case QI Run Chart */}
+            <QiaRunChart
+              entries={entries}
+              metric={project.metric_config}
+              baselineHeadline={comparison.baselineHeadline}
+            />
+
+            {/* Cycle 1 vs Cycle 2 Summary Bars */}
             <QiaComparisonChart
               baselineMean={displayMetricValue(comparison.baselineHeadline, project.metric_config.type)}
               postMean={displayMetricValue(comparison.postHeadline, project.metric_config.type)}
-              unit={project.metric_config.type === "compliance" ? "%" : project.metric_config.unit}
+              unit={isCompliance ? "%" : project.metric_config.unit}
               label={comparison.headlineLabel}
+              digits={statDigits}
             />
+
             <button
               type="button"
               disabled={aiBusy || !resultsReady}
@@ -735,9 +1092,15 @@ export const QiaWorkspace = () => {
               {aiBusy ? "Summarising results…" : "AI Data Summary"}
             </button>
             {!resultsReady && (
-              <p className="text-xs text-[var(--umbil-muted)]">Log at least one Cycle 1 case and one Cycle 2 case to summarise the results.</p>
+              <p className="text-xs text-[var(--umbil-muted)]">
+                Log at least one Cycle 1 case and one Cycle 2 case to summarise the results.
+              </p>
             )}
-            {summaryText && <p className="text-sm bg-[var(--umbil-hover-bg)] rounded-lg p-3">{summaryText}</p>}
+            {summaryText && (
+              <p className="text-sm bg-[var(--umbil-hover-bg)] rounded-xl p-4 leading-relaxed">
+                {summaryText}
+              </p>
+            )}
             <button type="button" onClick={() => void goToStep(6)} className="btn btn--primary">
               Continue to reflection
             </button>
@@ -747,18 +1110,34 @@ export const QiaWorkspace = () => {
         {step === 6 && (
           <ReflectionStep
             project={project}
-            setProject={setProject}
+            setProject={updateProjectDraft}
             comparison={comparison}
             questions={questions}
             aiBusy={aiBusy}
+            previousReflection={previousReflection}
+            onUndoPolish={(field) => {
+              const prev = previousReflection[field];
+              if (prev === undefined) return;
+              updateProjectDraft({
+                ...project,
+                reflection: { ...project.reflection, [field]: prev },
+              });
+              setPreviousReflection((cur) => {
+                const next = { ...cur };
+                delete next[field];
+                return next;
+              });
+            }}
             onCoach={async () => {
               const json = await callCoach("reflection_questions", { smartAim: project.smart_aim });
               if (json?.questions) setQuestions(json.questions);
             }}
             onPolish={async (field) => {
-              const json = await callCoach("polish_wording", { userText: project.reflection[field] });
-              if (json?.polished) {
-                setProject({
+              const original = project.reflection[field];
+              const json = await callCoach("polish_wording", { userText: original });
+              if (json?.polished && json.polished !== original) {
+                setPreviousReflection((cur) => ({ ...cur, [field]: original }));
+                updateProjectDraft({
                   ...project,
                   reflection: { ...project.reflection, [field]: json.polished },
                 });
@@ -771,13 +1150,13 @@ export const QiaWorkspace = () => {
         {step === 7 && (
           <div className="space-y-5">
             <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6">
-              <h2 className="text-xl font-bold mb-4">Export Appraisal PDF</h2>
+              <h2 className="text-xl font-bold mb-4">Export Appraisal PDF &amp; Portfolio</h2>
               {(comparison.baseline.n === 0 || comparison.post.n === 0 || !reflectionHasContent(project.reflection)) && (
-                <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="mb-4 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-sm text-[var(--umbil-text)]">
                   Cycle 1, Cycle 2, or the three core reflections are still incomplete. You can still export, but the appraisal report will show gaps.
                 </p>
               )}
-              <div className="space-y-4">
+              <div className="space-y-5">
                 <div>
                   <p className="text-sm font-semibold mb-2">Appraisal Report</p>
                   <div className="flex flex-wrap items-center gap-2">
@@ -787,21 +1166,30 @@ export const QiaWorkspace = () => {
                     <button type="button" onClick={printReport} className="btn btn--outline inline-flex flex-row items-center gap-2">
                       <Printer size={16} /> Print
                     </button>
+                    <Link
+                      href="/mess-room?tab=collaboration"
+                      className="btn btn--outline inline-flex flex-row items-center gap-2"
+                    >
+                      <MessageSquare size={15} /> Share in Mess Room
+                    </Link>
                   </div>
                 </div>
                 <div>
-                  <p className="text-sm font-semibold mb-2">Portfolio & Status</p>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold mb-2">Portfolio &amp; Status</p>
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <label className="text-sm flex items-center gap-2">
                       CPD minutes
                       <select
                         value={cpdMinutes}
                         onChange={(event) => setCpdMinutes(Number(event.target.value))}
-                        className="rounded-lg border border-[var(--umbil-divider)] px-2 py-1"
+                        className="rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-2.5 py-1.5 text-sm"
                       >
-                        <option value={30}>30</option>
-                        <option value={60}>60</option>
-                        <option value={90}>90</option>
+                        <option value={30}>30 min</option>
+                        <option value={60}>60 min (1 hr)</option>
+                        <option value={90}>90 min (1.5 hrs)</option>
+                        <option value={120}>120 min (2 hrs)</option>
+                        <option value={180}>180 min (3 hrs)</option>
+                        <option value={240}>240 min (4 hrs)</option>
                       </select>
                     </label>
                     <button
@@ -843,19 +1231,25 @@ export const QiaWorkspace = () => {
                     >
                       {pdpSaved ? "Added to PDP ✓" : "Add PDP follow-up"}
                     </button>
-                    <button
-                      type="button"
-                      disabled={comparison.post.n < 1 || !reflectionHasContent(project.reflection)}
-                      title={
-                        comparison.post.n < 1 || !reflectionHasContent(project.reflection)
-                          ? "Log at least one Cycle 2 case and complete the three core reflections first."
-                          : undefined
-                      }
-                      onClick={() => void persistProject({ status: "completed", current_step: 7 })}
-                      className="btn btn--outline"
-                    >
-                      Mark completed
-                    </button>
+                    {project.status === "completed" ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 size={14} /> Completed
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={comparison.post.n < 1 || !reflectionHasContent(project.reflection)}
+                        title={
+                          comparison.post.n < 1 || !reflectionHasContent(project.reflection)
+                            ? "Log at least one Cycle 2 case and complete the three core reflections first."
+                            : undefined
+                        }
+                        onClick={() => void persistProject({ status: "completed", current_step: 7 })}
+                        className="btn btn--outline"
+                      >
+                        Mark completed
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -886,7 +1280,7 @@ export const QiaWorkspace = () => {
                   </span>
                 </label>
                 {impactNotice && (
-                  <p className="mt-3 text-sm text-amber-800">{impactNotice}</p>
+                  <p className="mt-3 text-sm text-[var(--umbil-text)]">{impactNotice}</p>
                 )}
                 {project.consent_shared && (
                   <button
@@ -920,21 +1314,34 @@ const InterventionStep = ({
   const update = (patch: Partial<QiaInterventionDetails>) =>
     setProject({ ...project, intervention_details: { ...details, ...patch } });
 
+  const suggested =
+    project.metric_config.suggestedIntervention ||
+    getQiaTemplate(project.template_key).suggestedIntervention;
+
+  const setToday = () => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    update({ implementedOn: todayIso });
+  };
+
   return (
     <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6 space-y-4">
       <h2 className="text-xl font-bold">Intervention / Change Introduced</h2>
-      <p className="text-sm text-[var(--umbil-muted)]">
-        Suggested starting point: {getQiaTemplate(project.template_key).suggestedIntervention || "Describe the one change you introduced."}
-      </p>
-      {getQiaTemplate(project.template_key).suggestedIntervention && (
-        <button
-          type="button"
-          onClick={() => update({ changeIntroduced: getQiaTemplate(project.template_key).suggestedIntervention })}
-          className="btn btn--outline text-sm"
-        >
-          Use suggested change
-        </button>
+
+      {suggested && (
+        <div className="rounded-xl border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] p-3.5 text-sm space-y-2">
+          <p className="text-[var(--umbil-muted)]">
+            <strong className="text-[var(--umbil-text)]">Suggested starting point:</strong> {suggested}
+          </p>
+          <button
+            type="button"
+            onClick={() => update({ changeIntroduced: suggested })}
+            className="btn btn--outline text-xs py-1.5 px-3"
+          >
+            Use suggested change
+          </button>
+        </div>
       )}
+
       {project.template_key === "referral_writer" && (
         <div className="space-y-2">
           <p className="text-sm text-[var(--umbil-muted)]">
@@ -965,42 +1372,75 @@ const InterventionStep = ({
           </a>
         </div>
       )}
-      <label className="block text-sm">
-        <span className="font-semibold">What change did you introduce?</span>
-        <textarea
-          value={details.changeIntroduced}
-          onChange={(event) => update({ changeIntroduced: event.target.value })}
-          rows={3}
-          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
-        />
-      </label>
-      <label className="block text-sm">
-        <span className="font-semibold">Date implemented</span>
-        <input
-          type="date"
-          value={details.implementedOn}
-          onChange={(event) => update({ implementedOn: event.target.value })}
-          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
-        />
-      </label>
+
+      <div>
+        <label className="block text-sm">
+          <span className="font-semibold">What change did you introduce?</span>
+          <textarea
+            value={details.changeIntroduced}
+            onChange={(event) => update({ changeIntroduced: event.target.value })}
+            rows={3}
+            placeholder="Describe the specific change you tested for Cycle 2..."
+            className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
+          />
+        </label>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {QIA_INTERVENTION_IDEAS.map((idea) => (
+            <button
+              key={idea}
+              type="button"
+              onClick={() => update({ changeIntroduced: idea })}
+              className="rounded-full border border-[var(--umbil-divider)] px-2.5 py-0.5 text-xs text-[var(--umbil-muted)] hover:border-[var(--umbil-brand-teal)] hover:text-[var(--umbil-brand-teal)]"
+            >
+              + {idea}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm">
+          <span className="font-semibold">Date implemented</span>
+          <div className="mt-1 flex items-center gap-2">
+            <input
+              type="date"
+              value={details.implementedOn}
+              onChange={(event) => update({ implementedOn: event.target.value })}
+              className="w-full max-w-xs rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2 text-sm"
+            />
+            <button
+              type="button"
+              onClick={setToday}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--umbil-divider)] px-3 py-2 text-xs font-semibold text-[var(--umbil-muted)] hover:border-[var(--umbil-brand-teal)] hover:text-[var(--umbil-brand-teal)]"
+            >
+              <Calendar size={13} /> Today
+            </button>
+          </div>
+        </label>
+      </div>
+
       <label className="block text-sm">
         <span className="font-semibold">Who was involved / resources used</span>
         <textarea
           value={details.peopleAndResources}
           onChange={(event) => update({ peopleAndResources: event.target.value })}
-          rows={3}
-          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+          rows={2}
+          placeholder="e.g. Ward nursing lead, FY1 doctors, clinical pharmacist, 1-page laminated checklist"
+          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
         />
       </label>
+
       <label className="block text-sm">
         <span className="font-semibold">Any early barriers noticed</span>
         <textarea
           value={details.earlyBarriers}
           onChange={(event) => update({ earlyBarriers: event.target.value })}
-          rows={3}
-          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+          rows={2}
+          placeholder="e.g. Locum/night shift staff unaware during first 2 days; solved by brief handover cue"
+          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
         />
       </label>
+
       <button type="button" onClick={onContinue} className="btn btn--primary">
         Save and continue
       </button>
@@ -1014,6 +1454,8 @@ const ReflectionStep = ({
   comparison,
   questions,
   aiBusy,
+  previousReflection,
+  onUndoPolish,
   onCoach,
   onPolish,
   onContinue,
@@ -1023,6 +1465,8 @@ const ReflectionStep = ({
   comparison: NonNullable<ReturnType<typeof compareCycles>>;
   questions: string[];
   aiBusy: boolean;
+  previousReflection: Partial<Record<keyof QiaReflection, string>>;
+  onUndoPolish: (field: keyof QiaReflection) => void;
   onCoach: () => Promise<void>;
   onPolish: (field: keyof QiaReflection) => Promise<void>;
   onContinue: () => void;
@@ -1030,24 +1474,45 @@ const ReflectionStep = ({
   const update = (field: keyof QiaReflection, value: string) =>
     setProject({ ...project, reflection: { ...project.reflection, [field]: value } });
 
-  const fields: { key: keyof QiaReflection; label: string }[] = [
-    { key: "dataShowed", label: "What did the data show, and did you meet your aim?" },
-    { key: "workedAndChallenges", label: "What worked well and what challenges/limitations occurred?" },
-    { key: "sustainAndNext", label: "How will you sustain this improvement or plan a further PDSA cycle?" },
+  const isCompliance = project.metric_config.type === "compliance";
+  const digits = isCompliance ? 1 : 2;
+
+  const fields: { key: keyof QiaReflection; label: string; placeholder: string }[] = [
+    {
+      key: "dataShowed",
+      label: "What did the data show, and did you meet your aim?",
+      placeholder: "Summarise what changed between Cycle 1 and Cycle 2, and note any sample-size limits...",
+    },
+    {
+      key: "workedAndChallenges",
+      label: "What worked well and what challenges/limitations occurred?",
+      placeholder: "What helped staff adopt the change, and what got in the way on busy shifts?",
+    },
+    {
+      key: "sustainAndNext",
+      label: "How will you sustain this improvement or plan a further PDSA cycle?",
+      placeholder: "e.g. Embed into induction, assign a ward champion, and re-audit in 3 months...",
+    },
   ];
 
   return (
     <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6 space-y-4">
-      <h2 className="text-xl font-bold">Structured Reflection & Sustainability</h2>
+      <h2 className="text-xl font-bold">Structured Reflection &amp; Sustainability</h2>
       <div className="rounded-xl border border-[var(--umbil-brand-teal)]/20 bg-[var(--umbil-brand-teal)]/5 p-4 text-sm">
         <p className="font-semibold text-[var(--umbil-text)]">Results recap</p>
         <p className="text-[var(--umbil-muted)] mt-1">{project.smart_aim || "No SMART aim recorded yet."}</p>
-        <p className="mt-2">
-          Cycle 1 {comparison.headlineLabel.toLowerCase()} {formatMetricStat(comparison.baselineHeadline, project.metric_config.type)} {project.metric_config.unit}
+        <p className="mt-2 font-medium">
+          Cycle 1 {comparison.headlineLabel.toLowerCase()}:{" "}
+          {formatMetricStat(comparison.baselineHeadline, project.metric_config.type, digits)}
+          {isCompliance ? "%" : ` ${project.metric_config.unit}`}
+          {" → "}
+          Cycle 2:{" "}
+          {formatMetricStat(comparison.postHeadline, project.metric_config.type, digits)}
+          {isCompliance ? "%" : ` ${project.metric_config.unit}`}
           {" · "}
-          Cycle 2 {comparison.headlineLabel.toLowerCase()} {formatMetricStat(comparison.postHeadline, project.metric_config.type)} {project.metric_config.unit}
-          {" · "}
-          {formatPercent(comparison.percentChange)}
+          {isCompliance
+            ? `${comparison.absoluteChange !== null && comparison.absoluteChange > 0 ? "+" : ""}${formatStat(comparison.absoluteChange, 1)} pp`
+            : formatPercent(comparison.percentChange)}
         </p>
       </div>
       <button
@@ -1061,34 +1526,60 @@ const ReflectionStep = ({
         {aiBusy ? "Preparing questions…" : "AI Reflection Coach"}
       </button>
       {(comparison.baseline.n === 0 || comparison.post.n === 0) && (
-        <p className="text-xs text-[var(--umbil-muted)]">Log at least one Cycle 1 case and one Cycle 2 case to get reflection questions.</p>
+        <p className="text-xs text-[var(--umbil-muted)]">
+          Log at least one Cycle 1 case and one Cycle 2 case to get reflection questions.
+        </p>
       )}
       {questions.length > 0 && (
-        <ul className="list-disc pl-5 text-sm space-y-1">
+        <ul className="list-disc pl-5 text-sm space-y-1.5 rounded-xl border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] p-4">
           {questions.map((question) => (
             <li key={question}>{question}</li>
           ))}
         </ul>
       )}
-      {fields.map((field) => (
-        <label key={field.key} className="block text-sm">
-          <span className="font-semibold">{field.label}</span>
-          <textarea
-            value={project.reflection[field.key]}
-            onChange={(event) => update(field.key, event.target.value)}
-            rows={4}
-            className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
-          />
-          <button
-            type="button"
-            disabled={aiBusy || !project.reflection[field.key].trim()}
-            onClick={() => void onPolish(field.key)}
-            className="mt-2 text-xs font-bold text-[var(--umbil-brand-teal)] disabled:opacity-40 disabled:cursor-not-allowed disabled:text-slate-400"
-          >
-            {aiBusy ? "Polishing…" : "Tighten / Polish my wording"}
-          </button>
-        </label>
-      ))}
+      {fields.map((field) => {
+        const hasText = Boolean(project.reflection[field.key].trim());
+        const canUndo = previousReflection[field.key] !== undefined;
+        return (
+          <div key={field.key} className="space-y-1.5">
+            <label className="block text-sm">
+              <span className="font-semibold">{field.label}</span>
+              <textarea
+                value={project.reflection[field.key]}
+                onChange={(event) => update(field.key, event.target.value)}
+                rows={4}
+                placeholder={field.placeholder}
+                className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={aiBusy || !hasText}
+                onClick={() => void onPolish(field.key)}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[var(--umbil-brand-teal)] disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Sparkles size={12} />
+                {aiBusy ? "Polishing…" : "Tighten / Polish my wording"}
+              </button>
+              {!hasText && (
+                <span className="text-[11px] text-[var(--umbil-muted)]">
+                  Write your draft above to unlock wording polish
+                </span>
+              )}
+              {canUndo && (
+                <button
+                  type="button"
+                  onClick={() => onUndoPolish(field.key)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--umbil-muted)] hover:text-[var(--umbil-text)]"
+                >
+                  <RotateCcw size={12} /> Undo polish
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
       <label className="block text-sm">
         <span className="font-semibold">How will you share these findings with the practice or team? (optional)</span>
         <textarea
@@ -1099,8 +1590,9 @@ const ReflectionStep = ({
               metric_config: { ...project.metric_config, teamSharing: event.target.value },
             })
           }
-          rows={3}
-          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+          rows={2}
+          placeholder="e.g. Present at ward governance meeting, clinical audit half-day, or practice MDT"
+          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
         />
       </label>
       <label className="block text-sm">
@@ -1113,9 +1605,9 @@ const ReflectionStep = ({
               metric_config: { ...project.metric_config, practiceMaintained: event.target.value },
             })
           }
-          rows={3}
+          rows={2}
           placeholder="If Cycle 2 confirms good practice was already maintained, note that here."
-          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
+          className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-3 py-2"
         />
       </label>
       <button type="button" onClick={onContinue} className="btn btn--primary">
