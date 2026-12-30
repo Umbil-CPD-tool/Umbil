@@ -158,6 +158,7 @@ export async function POST(req: NextRequest) {
       collab_type: input.post_type === "collaboration" ? input.collab_type : null,
       collab_commitment: input.post_type === "collaboration" ? input.collab_commitment : null,
       collab_status: "open",
+      poll_options: input.poll_options,
       tags: input.tags,
     })
     .select("*")

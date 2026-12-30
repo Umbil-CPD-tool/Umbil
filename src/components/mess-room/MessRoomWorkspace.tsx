@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -9,18 +9,23 @@ import {
   Coffee,
   Edit3,
   Handshake,
+  Hash,
   MessageCircle,
   MessageSquare,
   Plus,
+  RefreshCw,
   Search,
+  Shield,
   Sparkles,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { useUserEmail } from "@/hooks/useUserEmail";
 import { MESS_CHANNELS, type MessChannelId, type MessPostType } from "@/lib/mess-room/constants";
 import { messApi } from "@/lib/mess-room/client";
 import { markMessRoomSeen } from "@/lib/messRoomSeen";
+import { getWeeklyMessPrompt, MESS_WEEKLY_PROMPTS } from "@/lib/mess-room/prompts";
 import type {
   MessDirectoryEntry,
   MessPostWithAuthor,
@@ -36,6 +41,8 @@ import { MessDirectory } from "./MessDirectory";
 import { MessConnectionsPanel } from "./MessConnectionsPanel";
 import { MessCpdModal } from "./MessCpdModal";
 import { MessReportModal } from "./MessReportModal";
+import { MessActivityPopover } from "./MessActivityPopover";
+import { MessAdminModal } from "./MessAdminModal";
 import { MessAvatar, MessLoggedOutGate, VerifiedBadgePill } from "./MessShared";
 
 type MessTab = "feed" | "journal_club" | "collaboration" | "saved" | "directory" | "connections";
@@ -62,6 +69,7 @@ export function MessRoomWorkspace() {
 
   const [myProfile, setMyProfile] = useState<MessProfile | null>(null);
   const [bootstrap, setBootstrap] = useState<MessProfileBootstrap | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [summary, setSummary] = useState<MessSummaryCounts>({
     pending_requests: 0,
     unread_messages: 0,
@@ -73,9 +81,23 @@ export function MessRoomWorkspace() {
   const [openCollabCalls, setOpenCollabCalls] = useState<MessPostWithAuthor[]>([]);
   const [suggestedPeers, setSuggestedPeers] = useState<MessDirectoryEntry[]>([]);
 
+  // Weekly prompt state
+  const defaultWeekly = useMemo(() => getWeeklyMessPrompt(), []);
+  const [promptIndex, setPromptIndex] = useState(() =>
+    Math.max(
+      0,
+      MESS_WEEKLY_PROMPTS.findIndex((p) => p.id === defaultWeekly.id)
+    )
+  );
+  const [promptDismissed, setPromptDismissed] = useState(false);
+
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerDefaultType, setComposerDefaultType] = useState<MessPostType>("discussion");
+  const [composerDefaultChannel, setComposerDefaultChannel] = useState<MessChannelId>("general-practice");
+  const [composerDefaultTitle, setComposerDefaultTitle] = useState("");
+
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [cpdPost, setCpdPost] = useState<MessPostWithAuthor | null>(null);
   const [reportTarget, setReportTarget] = useState<{
     target_type: "post" | "comment" | "profile";
@@ -93,6 +115,7 @@ export function MessRoomWorkspace() {
       const res = await messApi.getMyProfile();
       setMyProfile(res.profile);
       setBootstrap(res.bootstrap);
+      setIsAdmin(res.isAdmin);
       setSummary(res.summary);
     } catch (err) {
       console.error(err);
@@ -156,6 +179,21 @@ export function MessRoomWorkspace() {
     }
   }, [userLoading, email, loadFeed]);
 
+  const trendingTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of posts) {
+      for (const tag of p.tags ?? []) {
+        const clean = tag.trim();
+        if (!clean) continue;
+        counts.set(clean, (counts.get(clean) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([tag]) => tag);
+  }, [posts]);
+
   if (userLoading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
@@ -168,20 +206,30 @@ export function MessRoomWorkspace() {
     return <MessLoggedOutGate />;
   }
 
-  const openComposer = (type?: MessPostType) => {
+  const activePrompt = MESS_WEEKLY_PROMPTS[promptIndex % MESS_WEEKLY_PROMPTS.length];
+
+  const openComposer = (opts?: {
+    type?: MessPostType;
+    channel?: MessChannelId;
+    title?: string;
+  }) => {
     if (!myProfile) {
       setProfileModalOpen(true);
       setToast("Complete your quick Mess Profile to post in the Mess Room.");
       return;
     }
     setComposerDefaultType(
-      type ??
+      opts?.type ??
         (activeTab === "journal_club"
           ? "journal_club"
           : activeTab === "collaboration"
             ? "collaboration"
             : "discussion")
     );
+    setComposerDefaultChannel(
+      opts?.channel ?? (selectedChannel === "all" ? "general-practice" : selectedChannel)
+    );
+    setComposerDefaultTitle(opts?.title ?? "");
     setComposerOpen(true);
   };
 
@@ -215,6 +263,40 @@ export function MessRoomWorkspace() {
       );
     } catch (err) {
       setToast(err instanceof Error ? err.message : "Could not update reaction.");
+    }
+  };
+
+  const handleVotePoll = async (post: MessPostWithAuthor, optionIndex: number) => {
+    try {
+      const res = await messApi.votePoll(post.id, optionIndex);
+      setPosts((prev) =>
+        prev.map((item) =>
+          item.id === post.id
+            ? {
+                ...item,
+                poll_counts: res.poll_counts,
+                poll_total_votes: res.poll_total_votes,
+                viewer_poll_vote: res.viewer_poll_vote,
+              }
+            : item
+        )
+      );
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Could not record vote.");
+    }
+  };
+
+  const handleTogglePin = async (post: MessPostWithAuthor) => {
+    try {
+      const { post: updated } = await messApi.updatePost(post.id, { is_pinned: !post.is_pinned });
+      setPosts((prev) =>
+        prev
+          .map((item) => (item.id === post.id ? updated : item))
+          .sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned))
+      );
+      setToast(updated.is_pinned ? "Thread pinned to top of the Mess Room." : "Thread unpinned.");
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Could not update pin status.");
     }
   };
 
@@ -309,7 +391,21 @@ export function MessRoomWorkspace() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <MessActivityPopover onSelectConnectionsTab={() => setActiveTab("connections")} />
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setAdminModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-xs font-semibold text-[var(--umbil-muted)] transition-colors hover:border-[var(--umbil-brand-teal)] hover:text-[var(--umbil-brand-teal)]"
+                title="Mess Room Pulse & Moderation (Umbil Team)"
+              >
+                <Shield size={15} />
+                <span className="hidden sm:inline">Pulse</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setProfileModalOpen(true)}
@@ -485,6 +581,57 @@ export function MessRoomWorkspace() {
               </div>
             )}
 
+            {/* Rotating Weekly Conversation Prompt */}
+            {activeTab === "feed" && !promptDismissed && (
+              <div className="rounded-2xl border border-[var(--umbil-divider)] bg-gradient-to-br from-teal-500/8 via-[var(--umbil-surface)] to-[var(--umbil-surface)] p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--umbil-brand-teal)]">
+                      {activePrompt.kicker}
+                    </div>
+                    <h2 className="mt-1 text-base font-bold text-[var(--umbil-text)]">
+                      {activePrompt.question}
+                    </h2>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--umbil-muted)]">
+                      {activePrompt.subtitle}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPromptDismissed(true)}
+                    className="rounded-lg p-1 text-[var(--umbil-muted)] hover:bg-[var(--umbil-hover-bg)]"
+                    aria-label="Dismiss prompt"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openComposer({
+                        type: activePrompt.postType,
+                        channel: activePrompt.channel,
+                        title: activePrompt.starterTitle,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--umbil-brand-teal)] px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                  >
+                    <Sparkles size={13} />
+                    {activePrompt.ctaLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPromptIndex((i) => (i + 1) % MESS_WEEKLY_PROMPTS.length)}
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--umbil-muted)] hover:bg-[var(--umbil-hover-bg)] hover:text-[var(--umbil-text)]"
+                  >
+                    <RefreshCw size={12} />
+                    Another prompt
+                  </button>
+                </div>
+              </div>
+            )}
+
             {isFeedTab && (
               <>
                 {/* Search & Sort Bar */}
@@ -550,7 +697,7 @@ export function MessRoomWorkspace() {
                     <p className="mx-auto mt-1 max-w-md text-sm text-[var(--umbil-muted)]">
                       {activeTab === "saved"
                         ? "Bookmark helpful discussions or papers to build your personal reference shelf."
-                        : "Share an interesting trial, a practical clinical pearl, or an audit/research collaboration idea."}
+                        : "Share an interesting trial, run a quick clinical poll, or post an audit/research collaboration idea."}
                     </p>
                     {activeTab !== "saved" && (
                       <button
@@ -571,10 +718,14 @@ export function MessRoomWorkspace() {
                         post={post}
                         compact
                         currentUserId={myProfile?.user_id ?? null}
+                        isAdmin={isAdmin}
                         onToggleHelpful={(p) => handleToggleReaction(p, "helpful")}
                         onToggleBookmark={(p) => handleToggleReaction(p, "bookmark")}
+                        onVotePoll={handleVotePoll}
                         onLogCpd={(p) => setCpdPost(p)}
                         onReport={(p) => setReportTarget({ target_type: "post", target_id: p.id })}
+                        onCopyLink={() => setToast("Thread link copied to clipboard!")}
+                        onTogglePin={handleTogglePin}
                         onConnectCollaborator={(p) =>
                           handleQuickConnect(
                             p.author_id,
@@ -700,6 +851,31 @@ export function MessRoomWorkspace() {
               )}
             </div>
 
+            {/* Trending Topics */}
+            {trendingTags.length > 0 && (
+              <div className="rounded-2xl border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] p-4">
+                <div className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--umbil-muted)]">
+                  <Hash size={13} className="text-[var(--umbil-brand-teal)]" />
+                  Active Topics
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {trendingTags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery(tag);
+                        if (!isFeedTab) setActiveTab("feed");
+                      }}
+                      className="rounded-full border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] px-2.5 py-1 text-xs font-medium text-[var(--umbil-muted)] transition-colors hover:border-[var(--umbil-brand-teal)] hover:text-[var(--umbil-brand-teal)]"
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Open Collaboration Calls */}
             <div className="rounded-2xl border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] p-4">
               <div className="mb-3 flex items-center justify-between">
@@ -719,7 +895,7 @@ export function MessRoomWorkspace() {
                   <p>Looking for a QIA, audit, or paper co-author?</p>
                   <button
                     type="button"
-                    onClick={() => openComposer("collaboration")}
+                    onClick={() => openComposer({ type: "collaboration" })}
                     className="font-semibold text-[var(--umbil-brand-teal)] hover:underline"
                   >
                     Post a collaboration call →
@@ -809,7 +985,8 @@ export function MessRoomWorkspace() {
         open={composerOpen}
         onClose={() => setComposerOpen(false)}
         defaultType={composerDefaultType}
-        defaultChannel={selectedChannel === "all" ? "general-practice" : selectedChannel}
+        defaultChannel={composerDefaultChannel}
+        defaultTitle={composerDefaultTitle}
         onCreated={(created) => {
           setPosts((prev) => [created, ...prev]);
           if (created.post_type === "collaboration") {
@@ -828,6 +1005,15 @@ export function MessRoomWorkspace() {
           setMyProfile(saved);
           setToast("Your Mess Profile is live!");
           void loadSidebarWidgets();
+        }}
+      />
+
+      <MessAdminModal
+        open={adminModalOpen}
+        onClose={() => setAdminModalOpen(false)}
+        onActioned={() => {
+          void loadFeed();
+          setToast("Moderation action saved.");
         }}
       />
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { X, Handshake, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, Handshake, ShieldCheck, X } from "lucide-react";
 import { UK_NATIONS, WORKPLACE_SETTINGS } from "@/lib/clinicalProfile";
 import { MESS_AVATAR_COLORS, MESS_COLLAB_AREAS } from "@/lib/mess-room/constants";
 import { normalizeMessHandle } from "@/lib/mess-room/handle";
@@ -16,6 +16,25 @@ type Props = {
   bootstrap: MessProfileBootstrap | null;
   onSaved: (profile: MessProfile) => void;
 };
+
+type FormSnapshot = {
+  displayName: string;
+  handle: string;
+  grade: string;
+  specialty: string;
+  workplace: string;
+  nation: string;
+  institution: string;
+  bio: string;
+  interestsText: string;
+  openToCollaborate: boolean;
+  collabAreasKey: string;
+  orcidUrl: string;
+  scholarUrl: string;
+  avatarColor: string;
+};
+
+const serializeSnapshot = (s: FormSnapshot) => JSON.stringify(s);
 
 export function MessProfileSetupModal({
   open,
@@ -40,42 +59,148 @@ export function MessProfileSetupModal({
   const [avatarColor, setAvatarColor] = useState<string>(MESS_AVATAR_COLORS[0]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+
+  const initialSnapshotRef = useRef<string>("");
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    let init: FormSnapshot;
     if (existingProfile) {
-      setDisplayName(existingProfile.display_name);
-      setHandle(existingProfile.handle);
-      setGrade(existingProfile.grade ?? "");
-      setSpecialty(existingProfile.specialty ?? "");
-      setWorkplace(existingProfile.workplace_setting ?? "");
-      setNation(existingProfile.nation ?? "");
-      setInstitution(existingProfile.institution ?? "");
-      setBio(existingProfile.bio ?? "");
-      setInterestsText((existingProfile.interests ?? []).join(", "));
-      setOpenToCollaborate(existingProfile.open_to_collaborate);
-      setCollabAreas(existingProfile.collaboration_areas ?? []);
-      setOrcidUrl(existingProfile.orcid_url ?? "");
-      setScholarUrl(existingProfile.scholar_url ?? "");
-      setAvatarColor(existingProfile.avatar_color || MESS_AVATAR_COLORS[0]);
+      const areas = existingProfile.collaboration_areas ?? [];
+      init = {
+        displayName: existingProfile.display_name,
+        handle: existingProfile.handle,
+        grade: existingProfile.grade ?? "",
+        specialty: existingProfile.specialty ?? "",
+        workplace: existingProfile.workplace_setting ?? "",
+        nation: existingProfile.nation ?? "",
+        institution: existingProfile.institution ?? "",
+        bio: existingProfile.bio ?? "",
+        interestsText: (existingProfile.interests ?? []).join(", "),
+        openToCollaborate: existingProfile.open_to_collaborate,
+        collabAreasKey: [...areas].sort().join("|"),
+        orcidUrl: existingProfile.orcid_url ?? "",
+        scholarUrl: existingProfile.scholar_url ?? "",
+        avatarColor: existingProfile.avatar_color || MESS_AVATAR_COLORS[0],
+      };
+      setCollabAreas(areas);
     } else if (bootstrap) {
-      setDisplayName(bootstrap.display_name);
-      setHandle(bootstrap.handle);
-      setGrade(bootstrap.grade);
-      setSpecialty(bootstrap.specialty);
-      setWorkplace(bootstrap.workplace_setting);
-      setNation(bootstrap.nation);
-      setInstitution("");
-      setBio("");
-      setInterestsText("");
-      setOpenToCollaborate(true);
+      init = {
+        displayName: bootstrap.display_name,
+        handle: bootstrap.handle,
+        grade: bootstrap.grade,
+        specialty: bootstrap.specialty,
+        workplace: bootstrap.workplace_setting,
+        nation: bootstrap.nation,
+        institution: "",
+        bio: "",
+        interestsText: "",
+        openToCollaborate: true,
+        collabAreasKey: "",
+        orcidUrl: "",
+        scholarUrl: "",
+        avatarColor: bootstrap.avatar_color || MESS_AVATAR_COLORS[0],
+      };
       setCollabAreas([]);
-      setOrcidUrl("");
-      setScholarUrl("");
-      setAvatarColor(bootstrap.avatar_color || MESS_AVATAR_COLORS[0]);
+    } else {
+      init = {
+        displayName: "",
+        handle: "",
+        grade: "",
+        specialty: "",
+        workplace: "",
+        nation: "",
+        institution: "",
+        bio: "",
+        interestsText: "",
+        openToCollaborate: true,
+        collabAreasKey: "",
+        orcidUrl: "",
+        scholarUrl: "",
+        avatarColor: MESS_AVATAR_COLORS[0],
+      };
+      setCollabAreas([]);
     }
+
+    setDisplayName(init.displayName);
+    setHandle(init.handle);
+    setGrade(init.grade);
+    setSpecialty(init.specialty);
+    setWorkplace(init.workplace);
+    setNation(init.nation);
+    setInstitution(init.institution);
+    setBio(init.bio);
+    setInterestsText(init.interestsText);
+    setOpenToCollaborate(init.openToCollaborate);
+    setOrcidUrl(init.orcidUrl);
+    setScholarUrl(init.scholarUrl);
+    setAvatarColor(init.avatarColor);
     setError(null);
+    setConfirmDiscardOpen(false);
+    initialSnapshotRef.current = serializeSnapshot(init);
   }, [open, existingProfile, bootstrap]);
+
+  const currentSnapshot = useMemo(
+    () =>
+      serializeSnapshot({
+        displayName,
+        handle,
+        grade,
+        specialty,
+        workplace,
+        nation,
+        institution,
+        bio,
+        interestsText,
+        openToCollaborate,
+        collabAreasKey: [...collabAreas].sort().join("|"),
+        orcidUrl,
+        scholarUrl,
+        avatarColor,
+      }),
+    [
+      displayName,
+      handle,
+      grade,
+      specialty,
+      workplace,
+      nation,
+      institution,
+      bio,
+      interestsText,
+      openToCollaborate,
+      collabAreas,
+      orcidUrl,
+      scholarUrl,
+      avatarColor,
+    ]
+  );
+
+  const isDirty = open && initialSnapshotRef.current !== "" && currentSnapshot !== initialSnapshotRef.current;
+
+  const requestClose = useCallback(() => {
+    if (saving) return;
+    if (isDirty) {
+      setConfirmDiscardOpen(true);
+      dialogRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    onClose();
+  }, [isDirty, onClose, saving]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        requestClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, requestClose]);
 
   if (!open) return null;
 
@@ -87,8 +212,7 @@ export function MessProfileSetupModal({
     );
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveProfile = async () => {
     setSaving(true);
     setError(null);
     try {
@@ -113,42 +237,107 @@ export function MessProfileSetupModal({
         scholar_url: scholarUrl || null,
         avatar_color: avatarColor,
       });
+      setConfirmDiscardOpen(false);
       onSaved(profile);
       onClose();
     } catch (err) {
+      setConfirmDiscardOpen(false);
       setError(err instanceof Error ? err.message : "Could not save profile.");
     } finally {
       setSaving(false);
     }
   };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveProfile();
+  };
+
   return (
     <div
       className="fixed inset-0 z-[220] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-      onClick={onClose}
+      onClick={requestClose}
     >
       <div
+        ref={dialogRef}
         className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-[var(--umbil-text)]">
-              {existingProfile ? "Edit your Mess Profile" : "Join the Umbil Mess Room"}
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-bold text-[var(--umbil-text)]">
+                {existingProfile ? "Edit your Mess Profile" : "Join the Umbil Mess Room"}
+              </h2>
+              {isDirty && (
+                <span className="rounded-full border border-amber-500/35 bg-amber-500/12 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                  Unsaved changes
+                </span>
+              )}
+            </div>
             <p className="mt-1 text-sm text-[var(--umbil-muted)]">
               Only the fields below are visible inside the Mess Room. Your email &amp; clinical AI memory stay private.
             </p>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="rounded-lg p-1.5 text-[var(--umbil-muted)] hover:bg-[var(--umbil-hover-bg)] hover:text-[var(--umbil-text)]"
             aria-label="Close"
           >
             <X size={20} />
           </button>
         </div>
+
+        {/* Unsaved Changes Guard Banner */}
+        {confirmDiscardOpen && (
+          <div
+            role="alertdialog"
+            aria-label="Unsaved changes"
+            className="mb-5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle size={18} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-[var(--umbil-text)]">
+                  Save your changes before leaving?
+                </p>
+                <p className="mt-0.5 text-xs text-[var(--umbil-muted)]">
+                  You&apos;ve edited your Mess Profile. Save now so your updates aren&apos;t lost.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={saveProfile}
+                    disabled={saving}
+                    className="btn btn--primary px-3.5 py-1.5 text-xs"
+                  >
+                    {saving ? "Saving..." : "Save changes"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDiscardOpen(false)}
+                    disabled={saving}
+                    className="btn btn--outline px-3.5 py-1.5 text-xs"
+                  >
+                    Keep editing
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDiscardOpen(false);
+                      onClose();
+                    }}
+                    disabled={saving}
+                    className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-500/10"
+                  >
+                    Discard changes
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="flex items-center gap-4 rounded-xl border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] p-3.5">
@@ -411,7 +600,7 @@ export function MessProfileSetupModal({
           )}
 
           <div className="flex items-center justify-end gap-3 pt-2">
-            <button type="button" className="btn btn--outline" onClick={onClose} disabled={saving}>
+            <button type="button" className="btn btn--outline" onClick={requestClose} disabled={saving}>
               Cancel
             </button>
             <button type="submit" className="btn btn--primary" disabled={saving}>

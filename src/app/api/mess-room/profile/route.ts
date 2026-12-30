@@ -39,7 +39,30 @@ export async function GET(req: NextRequest) {
       .order("created_at", { ascending: false })
       .limit(20);
 
-    const posts = await hydratePosts((rawPosts ?? []) as MessPost[], user.id, viewerIsAdmin);
+    const [posts, { count: postCount }, { count: connCount }] = await Promise.all([
+      hydratePosts((rawPosts ?? []) as MessPost[], user.id, viewerIsAdmin),
+      supabaseService
+        .from("mess_posts")
+        .select("id", { count: "exact", head: true })
+        .eq("author_id", targetProfile.user_id)
+        .eq("is_hidden", false),
+      supabaseService
+        .from("mess_connections")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "accepted")
+        .or(`requester_id.eq.${targetProfile.user_id},recipient_id.eq.${targetProfile.user_id}`),
+    ]);
+
+    const helpfulReceived = ((rawPosts ?? []) as MessPost[]).reduce(
+      (sum, p) => sum + (p.helpful_count ?? 0),
+      0
+    );
+
+    const stats = {
+      post_count: postCount ?? posts.length,
+      helpful_received: helpfulReceived,
+      connection_count: connCount ?? 0,
+    };
 
     let connection: {
       status: "self" | "none" | "pending_outgoing" | "pending_incoming" | "accepted";
@@ -73,6 +96,7 @@ export async function GET(req: NextRequest) {
       profile: targetProfile as MessProfile,
       posts,
       connection,
+      stats,
     });
   }
 

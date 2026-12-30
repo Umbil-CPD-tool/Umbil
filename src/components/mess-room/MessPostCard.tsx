@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  BarChart2,
   Bookmark,
   BookOpenCheck,
+  Check,
   Clock,
   ExternalLink,
   Flag,
   Handshake,
+  Link2,
   MessageSquare,
   Pin,
   Sparkles,
@@ -31,10 +34,14 @@ type Props = {
   compact?: boolean;
   onToggleHelpful: (post: MessPostWithAuthor) => void;
   onToggleBookmark: (post: MessPostWithAuthor) => void;
+  onVotePoll?: (post: MessPostWithAuthor, optionIndex: number) => void;
   onLogCpd: (post: MessPostWithAuthor) => void;
   onReport: (post: MessPostWithAuthor) => void;
+  onCopyLink?: (post: MessPostWithAuthor) => void;
+  onTogglePin?: (post: MessPostWithAuthor) => void;
   onConnectCollaborator?: (post: MessPostWithAuthor) => void;
   currentUserId?: string | null;
+  isAdmin?: boolean;
 };
 
 export function MessPostCard({
@@ -42,10 +49,14 @@ export function MessPostCard({
   compact = false,
   onToggleHelpful,
   onToggleBookmark,
+  onVotePoll,
   onLogCpd,
   onReport,
+  onCopyLink,
+  onTogglePin,
   onConnectCollaborator,
   currentUserId,
+  isAdmin = false,
 }: Props) {
   const router = useRouter();
 
@@ -56,9 +67,19 @@ export function MessPostCard({
     router.push("/dashboard");
   };
 
+  const handleShare = () => {
+    if (typeof window !== "undefined") {
+      const url = `${window.location.origin}/mess-room/thread/${post.id}`;
+      void navigator.clipboard?.writeText(url);
+    }
+    onCopyLink?.(post);
+  };
+
   const authorMeta = [post.author.grade, post.author.nation]
     .filter(Boolean)
     .join(" · ");
+
+  const hasVoted = post.viewer_poll_vote !== null && post.viewer_poll_vote !== undefined;
 
   return (
     <article className="rounded-2xl border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] p-5 transition-colors hover:border-[var(--umbil-brand-teal)]/40">
@@ -207,6 +228,70 @@ export function MessPostCard({
         </div>
       )}
 
+      {/* Quick Clinical Poll */}
+      {post.poll_options && post.poll_options.length >= 2 && (
+        <div className="mt-3.5 rounded-xl border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] p-3.5">
+          <div className="mb-2.5 flex items-center justify-between text-xs text-[var(--umbil-muted)]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--umbil-text)]">
+              <BarChart2 size={14} className="text-[var(--umbil-brand-teal)]" />
+              Quick Mess Poll
+            </span>
+            <span>
+              {post.poll_total_votes} {post.poll_total_votes === 1 ? "vote" : "votes"}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {post.poll_options.map((option, idx) => {
+              const count = post.poll_counts?.[idx] ?? 0;
+              const pct =
+                post.poll_total_votes > 0
+                  ? Math.round((count / post.poll_total_votes) * 100)
+                  : 0;
+              const isSelected = post.viewer_poll_vote === idx;
+
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => onVotePoll?.(post, idx)}
+                  className={`relative flex w-full items-center justify-between overflow-hidden rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                    isSelected
+                      ? "border-[var(--umbil-brand-teal)] text-[var(--umbil-text)]"
+                      : "border-[var(--umbil-divider)] bg-[var(--umbil-surface)] text-[var(--umbil-text)] hover:border-[var(--umbil-brand-teal)]/60"
+                  }`}
+                >
+                  {hasVoted && (
+                    <span
+                      className={`pointer-events-none absolute inset-y-0 left-0 transition-all duration-300 ${
+                        isSelected ? "bg-teal-500/20" : "bg-[var(--umbil-hover-bg)]"
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-1.5 pr-3">
+                    {isSelected && (
+                      <Check size={13} className="shrink-0 text-[var(--umbil-brand-teal)]" />
+                    )}
+                    <span>{option}</span>
+                  </span>
+                  {hasVoted && (
+                    <span className="relative z-10 shrink-0 font-bold text-[var(--umbil-muted)]">
+                      {pct}%
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {!hasVoted && (
+            <p className="mt-2 text-[11px] text-[var(--umbil-muted)]">
+              Tap an option to vote and see peer results.
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Tags */}
       {post.tags && post.tags.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -283,6 +368,32 @@ export function MessPostCard({
             <Sparkles size={14} />
             <span>Ask Umbil</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleShare}
+            className="inline-flex items-center rounded-lg p-1.5 text-[var(--umbil-muted)] transition-colors hover:bg-[var(--umbil-hover-bg)] hover:text-[var(--umbil-brand-teal)]"
+            title="Copy thread link"
+            aria-label="Copy thread link"
+          >
+            <Link2 size={14} />
+          </button>
+
+          {isAdmin && onTogglePin && (
+            <button
+              type="button"
+              onClick={() => onTogglePin(post)}
+              className={`inline-flex items-center rounded-lg p-1.5 transition-colors ${
+                post.is_pinned
+                  ? "bg-teal-500/15 text-[var(--umbil-brand-teal)]"
+                  : "text-[var(--umbil-muted)] hover:bg-[var(--umbil-hover-bg)] hover:text-[var(--umbil-brand-teal)]"
+              }`}
+              title={post.is_pinned ? "Unpin thread" : "Pin thread"}
+              aria-label={post.is_pinned ? "Unpin thread" : "Pin thread"}
+            >
+              <Pin size={13} />
+            </button>
+          )}
 
           <button
             type="button"

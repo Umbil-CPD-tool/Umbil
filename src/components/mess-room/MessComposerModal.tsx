@@ -1,7 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AlertTriangle, BookOpen, Handshake, Lightbulb, MessageSquare, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  BarChart2,
+  BookOpen,
+  Handshake,
+  Lightbulb,
+  Loader2,
+  MessageSquare,
+  Plus,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   MESS_CHANNELS,
   MESS_COLLAB_TYPES,
@@ -20,6 +33,7 @@ type Props = {
   onClose: () => void;
   defaultType?: MessPostType;
   defaultChannel?: MessChannelId;
+  defaultTitle?: string;
   onCreated: (post: MessPostWithAuthor) => void;
 };
 
@@ -28,45 +42,130 @@ export function MessComposerModal({
   onClose,
   defaultType = "discussion",
   defaultChannel = "general-practice",
+  defaultTitle = "",
   onCreated,
 }: Props) {
   const [postType, setPostType] = useState<MessPostType>(defaultType);
   const [channel, setChannel] = useState<MessChannelId>(defaultChannel);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+
+  // Journal Club fields + DOI/PubMed auto-fill
+  const [lookupInput, setLookupInput] = useState("");
+  const [lookingUp, setLookingUp] = useState(false);
+  const [lookupMessage, setLookupMessage] = useState<string | null>(null);
   const [paperTitle, setPaperTitle] = useState("");
   const [paperJournal, setPaperJournal] = useState("");
   const [paperYear, setPaperYear] = useState("");
   const [paperUrl, setPaperUrl] = useState("");
   const [paperTakeaway, setPaperTakeaway] = useState("");
+
+  // Collaboration fields
   const [collabType, setCollabType] = useState<MessCollabType>("audit_qia");
   const [collabCommitment, setCollabCommitment] = useState("");
+
+  // Optional Quick Clinical Poll
+  const [pollEnabled, setPollEnabled] = useState(false);
+  const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
+
   const [tagsText, setTagsText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    setPostType(defaultType);
-    setChannel(defaultChannel);
-    setError(null);
-  }, [open, defaultType, defaultChannel]);
-
-  if (!open) return null;
-
-  const piiFlags = detectPotentialPii(title, body, paperTakeaway, collabCommitment);
-
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setTitle("");
     setBody("");
+    setLookupInput("");
+    setLookupMessage(null);
     setPaperTitle("");
     setPaperJournal("");
     setPaperYear("");
     setPaperUrl("");
     setPaperTakeaway("");
     setCollabCommitment("");
+    setPollEnabled(false);
+    setPollOptions(["", ""]);
     setTagsText("");
     setError(null);
+    setConfirmDiscardOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    setPostType(defaultType);
+    setChannel(defaultChannel);
+    if (defaultTitle) {
+      setTitle(defaultTitle);
+    }
+    setError(null);
+    setConfirmDiscardOpen(false);
+  }, [open, defaultType, defaultChannel, defaultTitle]);
+
+  const hasUnsavedDraft =
+    open &&
+    Boolean(
+      (title.trim() && title.trim() !== defaultTitle.trim()) ||
+        body.trim() ||
+        paperTitle.trim() ||
+        paperTakeaway.trim() ||
+        collabCommitment.trim() ||
+        (pollEnabled && pollOptions.some((o) => o.trim()))
+    );
+
+  const requestClose = useCallback(() => {
+    if (submitting) return;
+    if (hasUnsavedDraft) {
+      setConfirmDiscardOpen(true);
+      dialogRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    resetForm();
+    onClose();
+  }, [hasUnsavedDraft, onClose, resetForm, submitting]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        requestClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, requestClose]);
+
+  if (!open) return null;
+
+  const piiFlags = detectPotentialPii(
+    title,
+    body,
+    paperTakeaway,
+    collabCommitment,
+    ...(pollEnabled ? pollOptions : [])
+  );
+
+  const handlePaperLookup = async () => {
+    if (!lookupInput.trim()) return;
+    setLookingUp(true);
+    setLookupMessage(null);
+    try {
+      const result = await messApi.lookupPaper(lookupInput.trim());
+      setPaperTitle(result.paper_title);
+      if (result.paper_journal) setPaperJournal(result.paper_journal);
+      if (result.paper_year) setPaperYear(String(result.paper_year));
+      setPaperUrl(result.paper_url);
+      if (!title.trim()) {
+        setTitle(result.paper_title.slice(0, 140));
+      }
+      setLookupMessage("Citation filled from PubMed / Crossref.");
+    } catch (err) {
+      setLookupMessage(err instanceof Error ? err.message : "Lookup unavailable.");
+    } finally {
+      setLookingUp(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -78,6 +177,16 @@ export function MessComposerModal({
         .split(",")
         .map((t) => t.trim())
         .filter(Boolean);
+
+      const cleanedPoll = pollEnabled
+        ? pollOptions.map((o) => o.trim()).filter(Boolean)
+        : null;
+
+      if (pollEnabled && (!cleanedPoll || cleanedPoll.length < 2)) {
+        setError("Add at least 2 poll options, or toggle the poll off.");
+        setSubmitting(false);
+        return;
+      }
 
       const { post } = await messApi.createPost({
         post_type: postType,
@@ -91,6 +200,7 @@ export function MessComposerModal({
         paper_takeaway: postType === "journal_club" ? paperTakeaway || null : null,
         collab_type: postType === "collaboration" ? collabType : null,
         collab_commitment: postType === "collaboration" ? collabCommitment || null : null,
+        poll_options: cleanedPoll,
         tags,
       });
       resetForm();
@@ -115,9 +225,10 @@ export function MessComposerModal({
   return (
     <div
       className="fixed inset-0 z-[220] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-      onClick={onClose}
+      onClick={requestClose}
     >
       <div
+        ref={dialogRef}
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -130,13 +241,49 @@ export function MessComposerModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="rounded-lg p-1.5 text-[var(--umbil-muted)] hover:bg-[var(--umbil-hover-bg)] hover:text-[var(--umbil-text)]"
             aria-label="Close"
           >
             <X size={20} />
           </button>
         </div>
+
+        {confirmDiscardOpen && (
+          <div
+            role="alertdialog"
+            aria-label="Discard draft"
+            className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div className="flex-1">
+                <p className="text-sm font-bold text-[var(--umbil-text)]">
+                  Discard your unfinished thread?
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDiscardOpen(false)}
+                    className="btn btn--primary px-3 py-1.5 text-xs"
+                  >
+                    Keep writing
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetForm();
+                      onClose();
+                    }}
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-500/10"
+                  >
+                    Discard draft
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -204,9 +351,36 @@ export function MessComposerModal({
 
           {postType === "journal_club" && (
             <div className="space-y-3 rounded-xl border border-sky-500/25 bg-sky-500/5 p-4">
-              <div className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
-                Paper / Guideline Citation
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                  Paper / Guideline Citation
+                </div>
+                <span className="text-[11px] text-[var(--umbil-muted)]">
+                  Paste a PubMed URL, PMID, or DOI to auto-fill
+                </span>
               </div>
+
+              <div className="flex gap-2">
+                <input
+                  className="w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-xs text-[var(--umbil-text)] placeholder:text-[var(--umbil-muted)] focus:border-[var(--umbil-brand-teal)] focus:outline-none"
+                  value={lookupInput}
+                  onChange={(e) => setLookupInput(e.target.value)}
+                  placeholder="e.g. 10.1056/NEJMoa2107038 or https://pubmed.ncbi.nlm.nih.gov/34449189/"
+                />
+                <button
+                  type="button"
+                  onClick={handlePaperLookup}
+                  disabled={lookingUp || !lookupInput.trim()}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-500/12 px-3 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 disabled:opacity-50 dark:text-sky-300"
+                >
+                  {lookingUp ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+                  Auto-fill
+                </button>
+              </div>
+              {lookupMessage && (
+                <p className="text-xs text-sky-700 dark:text-sky-300">{lookupMessage}</p>
+              )}
+
               <input
                 className="form-control"
                 value={paperTitle}
@@ -302,6 +476,68 @@ export function MessComposerModal({
             />
           </div>
 
+          {/* Optional Quick Clinical Poll */}
+          <div className="rounded-xl border border-[var(--umbil-divider)] bg-[var(--umbil-bg)] p-3.5">
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <BarChart2 size={16} className="text-[var(--umbil-brand-teal)]" />
+                <div>
+                  <div className="text-xs font-bold text-[var(--umbil-text)]">
+                    Add a quick clinical poll (optional)
+                  </div>
+                  <div className="text-[11px] text-[var(--umbil-muted)]">
+                    Let colleagues weigh in with 1 tap (2–4 choices).
+                  </div>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={pollEnabled}
+                onChange={(e) => setPollEnabled(e.target.checked)}
+                className="h-4 w-4 accent-[var(--umbil-brand-teal)]"
+              />
+            </label>
+
+            {pollEnabled && (
+              <div className="mt-3 space-y-2">
+                {pollOptions.map((opt, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      className="w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2 text-xs text-[var(--umbil-text)] placeholder:text-[var(--umbil-muted)] focus:border-[var(--umbil-brand-teal)] focus:outline-none"
+                      value={opt}
+                      onChange={(e) => {
+                        const next = [...pollOptions];
+                        next[idx] = e.target.value;
+                        setPollOptions(next);
+                      }}
+                      placeholder={`Option ${idx + 1}`}
+                      maxLength={100}
+                    />
+                    {pollOptions.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() => setPollOptions((prev) => prev.filter((_, i) => i !== idx))}
+                        className="rounded-lg p-1.5 text-[var(--umbil-muted)] hover:bg-red-500/10 hover:text-red-500"
+                        aria-label="Remove option"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {pollOptions.length < 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setPollOptions((prev) => [...prev, ""])}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--umbil-brand-teal)] hover:underline"
+                  >
+                    <Plus size={13} /> Add option
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
           <div>
             <label className="form-label" htmlFor="mess-post-tags">
               Topic Tags (optional, comma-separated)
@@ -336,7 +572,7 @@ export function MessComposerModal({
           )}
 
           <div className="flex items-center justify-end gap-3 pt-1">
-            <button type="button" className="btn btn--outline" onClick={onClose} disabled={submitting}>
+            <button type="button" className="btn btn--outline" onClick={requestClose} disabled={submitting}>
               Cancel
             </button>
             <button type="submit" className="btn btn--primary" disabled={submitting}>

@@ -110,6 +110,7 @@ export async function DELETE(req: NextRequest) {
         : Promise.resolve(),
       supabaseService.from('qia_entries').delete().eq('user_id', userId),
       supabaseService.from('mess_messages').delete().eq('sender_id', userId),
+      supabaseService.from('mess_poll_votes').delete().eq('user_id', userId),
       supabaseService.from('mess_reactions').delete().eq('user_id', userId),
       supabaseService.from('mess_reports').delete().eq('reporter_id', userId),
       supabaseService.from('mess_comments').delete().eq('author_id', userId),

@@ -145,7 +145,26 @@ export const messPostCreateSchema = z.object({
     .nullable()
     .transform((v) => v ?? null),
   collab_commitment: optionalTrimmedString(120),
+  poll_options: z
+    .array(z.string())
+    .optional()
+    .nullable()
+    .transform((items) => {
+      if (!items || items.length === 0) return null;
+      const cleaned = items
+        .map((s) => s.trim().slice(0, 100))
+        .filter(Boolean);
+      return cleaned.length > 0 ? cleaned : null;
+    })
+    .refine((val) => val === null || (val.length >= 2 && val.length <= 4), {
+      message: "Polls must have between 2 and 4 options.",
+    }),
   tags: stringListSchema(6, 30),
+});
+
+export const messPollVoteSchema = z.object({
+  post_id: z.string().uuid(),
+  option_index: z.number().int().min(0).max(3),
 });
 
 export const messPostUpdateSchema = z.object({

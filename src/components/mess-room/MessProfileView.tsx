@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Flag,
   Handshake,
+  Link2,
   MapPin,
   MessageCircle,
   UserPlus,
@@ -22,6 +23,7 @@ import type {
   MessPostWithAuthor,
   MessProfile,
   MessProfileBootstrap,
+  MessProfileStats,
 } from "@/lib/mess-room/types";
 import Toast from "@/components/Toast";
 import { MessPostCard } from "./MessPostCard";
@@ -35,6 +37,11 @@ export function MessProfileView({ handle }: { handle: string }) {
   const { email, loading: userLoading } = useUserEmail();
   const [profile, setProfile] = useState<MessProfile | null>(null);
   const [posts, setPosts] = useState<MessPostWithAuthor[]>([]);
+  const [stats, setStats] = useState<MessProfileStats>({
+    post_count: 0,
+    helpful_received: 0,
+    connection_count: 0,
+  });
   const [connection, setConnection] = useState<{
     status: "self" | "none" | "pending_outgoing" | "pending_incoming" | "accepted";
     connection_id: string | null;
@@ -65,6 +72,7 @@ export function MessProfileView({ handle }: { handle: string }) {
       ]);
       setProfile(targetRes.profile);
       setPosts(targetRes.posts);
+      setStats(targetRes.stats);
       setConnection(targetRes.connection);
       setMyProfile(meRes.profile);
       setBootstrap(meRes.bootstrap);
@@ -257,6 +265,21 @@ export function MessProfileView({ handle }: { handle: string }) {
                     </button>
                   )}
 
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== "undefined") {
+                        void navigator.clipboard?.writeText(window.location.href);
+                      }
+                      setToast("Profile link copied!");
+                    }}
+                    className="rounded-lg p-2 text-[var(--umbil-muted)] hover:bg-[var(--umbil-hover-bg)] hover:text-[var(--umbil-brand-teal)]"
+                    title="Copy profile link"
+                    aria-label="Copy profile link"
+                  >
+                    <Link2 size={15} />
+                  </button>
+
                   {connection.status !== "self" && (
                     <button
                       type="button"
@@ -278,6 +301,26 @@ export function MessProfileView({ handle }: { handle: string }) {
                   {profile.bio}
                 </p>
               )}
+
+              {/* Calm Contribution Summary */}
+              <div className="mt-4 flex flex-wrap gap-5 border-y border-[var(--umbil-divider)] py-3 text-xs">
+                <div>
+                  <span className="font-bold text-[var(--umbil-text)]">{stats.post_count}</span>{" "}
+                  <span className="text-[var(--umbil-muted)]">
+                    {stats.post_count === 1 ? "Thread" : "Threads"}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-bold text-[var(--umbil-text)]">{stats.helpful_received}</span>{" "}
+                  <span className="text-[var(--umbil-muted)]">Helpful endorsements</span>
+                </div>
+                <div>
+                  <span className="font-bold text-[var(--umbil-text)]">{stats.connection_count}</span>{" "}
+                  <span className="text-[var(--umbil-muted)]">
+                    {stats.connection_count === 1 ? "Connection" : "Connections"}
+                  </span>
+                </div>
+              </div>
 
               {profile.open_to_collaborate && (
                 <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/8 p-3.5">

@@ -95,12 +95,18 @@ export const hydratePosts = async (
   const postIds = posts.map((p) => p.id);
   const authorMap = await fetchAuthorMap(posts.map((p) => p.author_id));
 
-  const { data: reactions } = await supabaseService
-    .from("mess_reactions")
-    .select("target_id, kind")
-    .eq("user_id", viewerId)
-    .eq("target_type", "post")
-    .in("target_id", postIds);
+  const [{ data: reactions }, { data: pollVotes }] = await Promise.all([
+    supabaseService
+      .from("mess_reactions")
+      .select("target_id, kind")
+      .eq("user_id", viewerId)
+      .eq("target_type", "post")
+      .in("target_id", postIds),
+    supabaseService
+      .from("mess_poll_votes")
+      .select("post_id, user_id, option_index")
+      .in("post_id", postIds),
+  ]);
 
   const helpfulSet = new Set<string>();
   const bookmarkSet = new Set<string>();
@@ -109,14 +115,46 @@ export const hydratePosts = async (
     if (r.kind === "bookmark") bookmarkSet.add(r.target_id);
   }
 
-  return posts.map((post) => ({
-    ...post,
-    author: authorMap.get(post.author_id) ?? FALLBACK_AUTHOR(post.author_id),
-    viewer_has_helpful: helpfulSet.has(post.id),
-    viewer_has_bookmarked: bookmarkSet.has(post.id),
-    can_edit: post.author_id === viewerId || viewerIsAdmin,
-    can_delete: post.author_id === viewerId || viewerIsAdmin,
-  }));
+  const votesByPost = new Map<string, Array<{ user_id: string; option_index: number }>>();
+  for (const v of (pollVotes ?? []) as Array<{
+    post_id: string;
+    user_id: string;
+    option_index: number;
+  }>) {
+    const arr = votesByPost.get(v.post_id) ?? [];
+    arr.push({ user_id: v.user_id, option_index: v.option_index });
+    votesByPost.set(v.post_id, arr);
+  }
+
+  return posts.map((post) => {
+    const options = Array.isArray(post.poll_options) ? post.poll_options : null;
+    const pollCounts = options ? options.map(() => 0) : [];
+    let viewerPollVote: number | null = null;
+    let totalVotes = 0;
+
+    if (options) {
+      for (const v of votesByPost.get(post.id) ?? []) {
+        if (v.option_index >= 0 && v.option_index < pollCounts.length) {
+          pollCounts[v.option_index] += 1;
+          totalVotes += 1;
+          if (v.user_id === viewerId) viewerPollVote = v.option_index;
+        }
+      }
+    }
+
+    return {
+      ...post,
+      poll_options: options,
+      author: authorMap.get(post.author_id) ?? FALLBACK_AUTHOR(post.author_id),
+      viewer_has_helpful: helpfulSet.has(post.id),
+      viewer_has_bookmarked: bookmarkSet.has(post.id),
+      poll_counts: pollCounts,
+      poll_total_votes: totalVotes,
+      viewer_poll_vote: viewerPollVote,
+      can_edit: post.author_id === viewerId || viewerIsAdmin,
+      can_delete: post.author_id === viewerId || viewerIsAdmin,
+    };
+  });
 };
 
 export const hydrateCommentsTree = async (

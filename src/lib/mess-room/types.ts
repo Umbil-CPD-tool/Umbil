@@ -64,6 +64,7 @@ export type MessPost = {
   collab_type: MessCollabType | null;
   collab_commitment: string | null;
   collab_status: "open" | "filled";
+  poll_options: string[] | null;
   tags: string[];
   helpful_count: number;
   reply_count: number;
@@ -77,8 +78,51 @@ export type MessPostWithAuthor = MessPost & {
   author: MessAuthorSummary;
   viewer_has_helpful: boolean;
   viewer_has_bookmarked: boolean;
+  poll_counts: number[];
+  poll_total_votes: number;
+  viewer_poll_vote: number | null;
   can_edit: boolean;
   can_delete: boolean;
+};
+
+export type MessProfileStats = {
+  post_count: number;
+  helpful_received: number;
+  connection_count: number;
+};
+
+export type MessActivityItem = {
+  id: string;
+  type: "reply" | "helpful" | "connection_request" | "message";
+  created_at: string;
+  actor: MessAuthorSummary;
+  title: string;
+  preview: string | null;
+  href: string;
+};
+
+export type MessAdminPulse = {
+  total_profiles: number;
+  open_to_collaborate: number;
+  posts_total: number;
+  posts_7d: number;
+  comments_7d: number;
+  accepted_connections: number;
+  messages_7d: number;
+  open_reports: number;
+};
+
+export type MessAdminReportRow = {
+  id: string;
+  target_type: "post" | "comment" | "profile";
+  target_id: string;
+  reason: string;
+  details: string | null;
+  status: "open" | "reviewed" | "dismissed";
+  created_at: string;
+  reporter: MessAuthorSummary;
+  target_preview: string;
+  target_href: string | null;
 };
 
 export type MessComment = {

@@ -1,5 +1,8 @@
 import { supabase } from "@/lib/supabase";
 import type {
+  MessActivityItem,
+  MessAdminPulse,
+  MessAdminReportRow,
   MessCommentWithAuthor,
   MessConnectionWithPeer,
   MessDirectoryEntry,
@@ -7,6 +10,7 @@ import type {
   MessPostWithAuthor,
   MessProfile,
   MessProfileBootstrap,
+  MessProfileStats,
   MessSummaryCounts,
 } from "./types";
 
@@ -53,6 +57,7 @@ export const messApi = {
         status: "self" | "none" | "pending_outgoing" | "pending_incoming" | "accepted";
         connection_id: string | null;
       };
+      stats: MessProfileStats;
     }>(`/api/mess-room/profile?handle=${encodeURIComponent(handle)}`),
 
   saveProfile: (payload: Record<string, unknown>) =>
@@ -195,5 +200,43 @@ export const messApi = {
     messFetch<{ submitted: boolean }>("/api/mess-room/reports", {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+
+  votePoll: (postId: string, optionIndex: number) =>
+    messFetch<{
+      poll_counts: number[];
+      poll_total_votes: number;
+      viewer_poll_vote: number;
+    }>("/api/mess-room/polls/vote", {
+      method: "POST",
+      body: JSON.stringify({ post_id: postId, option_index: optionIndex }),
+    }),
+
+  lookupPaper: (query: string) =>
+    messFetch<{
+      paper_title: string;
+      paper_journal: string | null;
+      paper_year: number | null;
+      paper_url: string;
+    }>("/api/mess-room/paper-lookup", {
+      method: "POST",
+      body: JSON.stringify({ query }),
+    }),
+
+  getActivity: () =>
+    messFetch<{ items: MessActivityItem[] }>("/api/mess-room/activity"),
+
+  getAdminDashboard: () =>
+    messFetch<{ pulse: MessAdminPulse; reports: MessAdminReportRow[] }>(
+      "/api/mess-room/admin"
+    ),
+
+  resolveReport: (
+    reportId: string,
+    action: "hide_and_resolve" | "dismiss" | "mark_reviewed"
+  ) =>
+    messFetch<{ ok: boolean; status: string }>("/api/mess-room/admin", {
+      method: "PATCH",
+      body: JSON.stringify({ report_id: reportId, action }),
     }),
 };

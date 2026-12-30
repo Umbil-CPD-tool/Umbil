@@ -8,7 +8,9 @@ import {
   ArrowLeft,
   CheckCircle2,
   CornerDownRight,
+  Edit3,
   Flag,
+  Pin,
   Send,
   ThumbsUp,
   Trash2,
@@ -42,8 +44,15 @@ export function MessThreadView({ threadId }: { threadId: string }) {
   const [comments, setComments] = useState<MessCommentWithAuthor[]>([]);
   const [myProfile, setMyProfile] = useState<MessProfile | null>(null);
   const [bootstrap, setBootstrap] = useState<MessProfileBootstrap | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Inline post editing state
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editBody, setEditBody] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const [replyBody, setReplyBody] = useState("");
   const [replyTo, setReplyTo] = useState<{ id: string; authorName: string } | null>(null);
@@ -69,6 +78,7 @@ export function MessThreadView({ threadId }: { threadId: string }) {
       setComments(threadRes.comments);
       setMyProfile(profileRes.profile);
       setBootstrap(profileRes.bootstrap);
+      setIsAdmin(profileRes.isAdmin);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load thread.");
     } finally {
@@ -112,6 +122,54 @@ export function MessThreadView({ threadId }: { threadId: string }) {
       );
     } catch (err) {
       setToast(err instanceof Error ? err.message : "Could not save reaction.");
+    }
+  };
+
+  const handleVotePoll = async (target: MessPostWithAuthor, optionIndex: number) => {
+    try {
+      const res = await messApi.votePoll(target.id, optionIndex);
+      setPost((prev) =>
+        prev
+          ? {
+              ...prev,
+              poll_counts: res.poll_counts,
+              poll_total_votes: res.poll_total_votes,
+              viewer_poll_vote: res.viewer_poll_vote,
+            }
+          : prev
+      );
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Could not record vote.");
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!post) return;
+    setSavingEdit(true);
+    try {
+      const { post: updated } = await messApi.updatePost(post.id, {
+        title: editTitle.trim(),
+        body: editBody.trim(),
+      });
+      setPost(updated);
+      setEditing(false);
+      setToast("Thread updated.");
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Could not update thread.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleTogglePin = async () => {
+    if (!post) return;
+    try {
+      const { post: updated } = await messApi.updatePost(post.id, { is_pinned: !post.is_pinned });
+      setPost(updated);
+      setToast(updated.is_pinned ? "Thread pinned." : "Thread unpinned.");
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Could not update pin.");
     }
   };
 
@@ -215,6 +273,7 @@ export function MessThreadView({ threadId }: { threadId: string }) {
   };
 
   const piiFlags = detectPotentialPii(replyBody);
+  const editPiiFlags = detectPotentialPii(editTitle, editBody);
 
   const renderComment = (comment: MessCommentWithAuthor, isReply = false) => (
     <div
@@ -317,7 +376,7 @@ export function MessThreadView({ threadId }: { threadId: string }) {
   return (
     <section className="main-content">
       <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-20 md:px-6">
-        <div className="mb-5 flex items-center justify-between gap-3">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/mess-room"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--umbil-muted)] hover:text-[var(--umbil-brand-teal)]"
@@ -327,7 +386,31 @@ export function MessThreadView({ threadId }: { threadId: string }) {
           </Link>
 
           {post && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={handleTogglePin}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--umbil-divider)] px-3 py-1.5 text-xs font-semibold text-[var(--umbil-text)] hover:bg-[var(--umbil-hover-bg)]"
+                >
+                  <Pin size={13} className="text-[var(--umbil-brand-teal)]" />
+                  {post.is_pinned ? "Unpin" : "Pin"}
+                </button>
+              )}
+              {post.can_edit && !editing && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditTitle(post.title);
+                    setEditBody(post.body);
+                    setEditing(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--umbil-divider)] px-3 py-1.5 text-xs font-semibold text-[var(--umbil-text)] hover:bg-[var(--umbil-hover-bg)]"
+                >
+                  <Edit3 size={13} />
+                  Edit
+                </button>
+              )}
               {post.can_edit && post.post_type === "collaboration" && (
                 <button
                   type="button"
@@ -363,15 +446,68 @@ export function MessThreadView({ threadId }: { threadId: string }) {
           </div>
         ) : (
           <div className="space-y-6">
-            <MessPostCard
-              post={post}
-              onToggleHelpful={() => handleTogglePostReaction("helpful")}
-              onToggleBookmark={() => handleTogglePostReaction("bookmark")}
-              onLogCpd={() => setCpdOpen(true)}
-              onReport={() => setReportTarget({ target_type: "post", target_id: post.id })}
-              onConnectCollaborator={handleConnectFromCollab}
-              currentUserId={myProfile?.user_id ?? null}
-            />
+            {editing ? (
+              <form
+                onSubmit={handleSaveEdit}
+                className="space-y-3 rounded-2xl border border-[var(--umbil-brand-teal)]/50 bg-[var(--umbil-surface)] p-5"
+              >
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--umbil-brand-teal)]">
+                  Editing thread
+                </div>
+                <input
+                  className="form-control"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  required
+                  maxLength={180}
+                />
+                <textarea
+                  className="form-control"
+                  rows={5}
+                  value={editBody}
+                  onChange={(e) => setEditBody(e.target.value)}
+                  required
+                  maxLength={6000}
+                />
+                {editPiiFlags.length > 0 && (
+                  <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                    <AlertTriangle size={14} className="shrink-0" />
+                    <span>{MESS_PII_REMINDER}</span>
+                  </div>
+                )}
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    className="btn btn--outline px-3.5 py-1.5 text-xs"
+                    onClick={() => setEditing(false)}
+                    disabled={savingEdit}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn--primary px-4 py-1.5 text-xs"
+                    disabled={savingEdit}
+                  >
+                    {savingEdit ? "Saving..." : "Save changes"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <MessPostCard
+                post={post}
+                isAdmin={isAdmin}
+                onToggleHelpful={() => handleTogglePostReaction("helpful")}
+                onToggleBookmark={() => handleTogglePostReaction("bookmark")}
+                onVotePoll={handleVotePoll}
+                onLogCpd={() => setCpdOpen(true)}
+                onReport={() => setReportTarget({ target_type: "post", target_id: post.id })}
+                onCopyLink={() => setToast("Thread link copied to clipboard!")}
+                onTogglePin={handleTogglePin}
+                onConnectCollaborator={handleConnectFromCollab}
+                currentUserId={myProfile?.user_id ?? null}
+              />
+            )}
 
             {/* Reply Composer */}
             <form

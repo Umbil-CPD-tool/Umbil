@@ -9,6 +9,8 @@ import {
   safeExternalUrl,
 } from "./validation";
 import { buildAskUmbilPrompt, buildCpdDraftFromMessPost } from "./cpdBridge";
+import { parsePaperIdentifier } from "./paperLookup";
+import { getWeeklyMessPrompt } from "./prompts";
 
 describe("Mess Room handles & initials", () => {
   it("normalizes clinician names cleanly", () => {
@@ -158,5 +160,50 @@ describe("Mess Room → CPD & Ask Umbil bridges", () => {
     const prompt = buildAskUmbilPrompt(samplePost);
     assert.match(prompt, /NICE NG28/);
     assert.match(prompt, /UK \/ NICE/);
+  });
+});
+
+describe("Journal Club DOI / PubMed lookup & Polls", () => {
+  it("extracts PMIDs and DOIs from URLs or raw identifiers", () => {
+    assert.deepEqual(parsePaperIdentifier("https://pubmed.ncbi.nlm.nih.gov/34449189/"), {
+      kind: "pmid",
+      id: "34449189",
+    });
+    assert.deepEqual(parsePaperIdentifier("PMID: 34449189"), {
+      kind: "pmid",
+      id: "34449189",
+    });
+    assert.deepEqual(parsePaperIdentifier("https://www.nejm.org/doi/full/10.1056/NEJMoa2107038."), {
+      kind: "doi",
+      id: "10.1056/NEJMoa2107038",
+    });
+    assert.equal(parsePaperIdentifier("not a citation"), null);
+  });
+
+  it("validates 2–4 option quick clinical polls and rejects 1-option polls", () => {
+    const badPoll = messPostCreateSchema.safeParse({
+      post_type: "discussion",
+      channel: "general-practice",
+      title: "Quick poll on BP follow-up",
+      body: "Curious how long colleagues leave between starting amlodipine and reviewing BP.",
+      poll_options: ["Only 1 option"],
+    });
+    assert.equal(badPoll.success, false);
+
+    const goodPoll = messPostCreateSchema.safeParse({
+      post_type: "discussion",
+      channel: "general-practice",
+      title: "Quick poll on BP follow-up",
+      body: "Curious how long colleagues leave between starting amlodipine and reviewing BP.",
+      poll_options: ["2 weeks", "4 weeks", "6–8 weeks"],
+    });
+    assert.equal(goodPoll.success, true);
+  });
+
+  it("returns a rotating weekly prompt", () => {
+    const p1 = getWeeklyMessPrompt(new Date("2026-01-05T10:00:00Z"));
+    const p2 = getWeeklyMessPrompt(new Date("2026-01-12T10:00:00Z"));
+    assert.ok(p1.question.length > 10);
+    assert.notEqual(p1.id, p2.id);
   });
 });
