@@ -9,6 +9,7 @@ import {
   displayMetricValue,
   formatMetricStat,
   QIA_IMPACT_MIN_CYCLE_N,
+  QIA_IMPACT_SHARE_COPY,
   QIA_PII_WARNING,
   runningHeadline,
   textLooksIdentifiable,
@@ -17,6 +18,7 @@ import {
   formatPercent,
   formatStat,
   formatStopwatch,
+  getQiaTemplate,
   isUmbilImpactTemplate,
   qiaReportToHtml,
   secondsToMinutes,
@@ -247,7 +249,7 @@ const QiaWorkspaceScreen = () => {
                 }
               }}
             >
-              <Text style={styles.outlineBtnText}>{busy ? "Checking…" : "AI QIA Coach: Refine Aim & Measures"}</Text>
+              <Text style={styles.outlineBtnText}>{busy ? "Checking your aim…" : "AI QIA Coach: Refine Aim & Measures"}</Text>
             </Pressable>
             {coachText ? <Text style={styles.body}>{coachText}</Text> : null}
             <Pressable style={styles.primaryBtn} onPress={() => void persist({}, 2)}>
@@ -271,13 +273,35 @@ const QiaWorkspaceScreen = () => {
         {step === 3 && (
           <View style={styles.card}>
             {project.template_key === "referral_writer" ? (
-              <Pressable
-                style={styles.outlineBtn}
-                onPress={() => router.push({ pathname: "/(app)/tools", params: { tool: "referral" } })}
-              >
-                <Text style={styles.outlineBtnText}>Open Referral Writer</Text>
-              </Pressable>
+              <>
+                <Text style={styles.meta}>
+                  Referral Writer is limited on the free plan. Start the 7-day Umbil Pro trial if you need enough drafts for Cycle 2.
+                </Text>
+                <Pressable
+                  style={styles.outlineBtn}
+                  onPress={() => router.push({ pathname: "/(app)/tools", params: { tool: "referral" } })}
+                >
+                  <Text style={styles.outlineBtnText}>Open Referral Writer</Text>
+                </Pressable>
+              </>
             ) : null}
+            <Pressable
+              style={styles.outlineBtn}
+              onPress={() =>
+                setProject({
+                  ...project,
+                  intervention_details: {
+                    ...project.intervention_details,
+                    changeIntroduced:
+                      getQiaTemplate(project.template_key).suggestedIntervention ||
+                      project.intervention_details.changeIntroduced ||
+                      "Describe the one change you introduced.",
+                  },
+                })
+              }
+            >
+              <Text style={styles.outlineBtnText}>Use suggested change</Text>
+            </Pressable>
             <Text style={styles.label}>What change did you introduce?</Text>
             <TextInput
               style={[styles.input, styles.multiline]}
@@ -333,6 +357,19 @@ const QiaWorkspaceScreen = () => {
 
         {step === 4 && (
           <View>
+            {project.template_key === "referral_writer" ? (
+              <View style={styles.guide}>
+                <Text style={styles.meta}>
+                  Open Referral Writer while you time Cycle 2. Free accounts get 1 draft a month. Start the 7-day Umbil Pro trial if you need enough runs.
+                </Text>
+                <Pressable
+                  style={styles.outlineBtn}
+                  onPress={() => router.push({ pathname: "/(app)/tools", params: { tool: "referral" } })}
+                >
+                  <Text style={styles.outlineBtnText}>Open Referral Writer</Text>
+                </Pressable>
+              </View>
+            ) : null}
             {entries.some((entry) => entry.cycle === "post") ? (
               <View style={styles.guide}>
                 <Text style={styles.body}>
@@ -375,15 +412,18 @@ const QiaWorkspaceScreen = () => {
                   Alert.alert("Log cases first", "Log at least one case in both cycles before requesting a data summary.");
                   return;
                 }
+                setBusy(true);
                 try {
                   const json = await callQiaCoach({ mode: "data_summary", projectId: project.id });
                   setSummaryText(String(json.summary || ""));
                 } catch (error) {
                   Alert.alert(error instanceof Error ? error.message : "AI helper unavailable.");
+                } finally {
+                  setBusy(false);
                 }
               }}
             >
-              <Text style={styles.outlineBtnText}>AI Data Summary</Text>
+              <Text style={styles.outlineBtnText}>{busy ? "Summarising results…" : "AI Data Summary"}</Text>
             </Pressable>
             {summaryText ? <Text style={styles.body}>{summaryText}</Text> : null}
             <Pressable style={styles.primaryBtn} onPress={() => void persist({}, 6)}>
@@ -402,6 +442,11 @@ const QiaWorkspaceScreen = () => {
             <Pressable
               style={styles.outlineBtn}
               onPress={async () => {
+                if (comparison.baseline.n === 0 || comparison.post.n === 0) {
+                  Alert.alert("Log cases first", "Log at least one case in both cycles before requesting reflection questions.");
+                  return;
+                }
+                setBusy(true);
                 try {
                   const json = await callQiaCoach({
                     mode: "reflection_questions",
@@ -411,10 +456,12 @@ const QiaWorkspaceScreen = () => {
                   setQuestions(Array.isArray(json.questions) ? (json.questions as string[]) : []);
                 } catch (error) {
                   Alert.alert(error instanceof Error ? error.message : "AI helper unavailable.");
+                } finally {
+                  setBusy(false);
                 }
               }}
             >
-              <Text style={styles.outlineBtnText}>AI Reflection Coach</Text>
+              <Text style={styles.outlineBtnText}>{busy ? "Preparing questions…" : "AI Reflection Coach"}</Text>
             </Pressable>
             {questions.map((question) => (
               <Text key={question} style={styles.body}>• {question}</Text>
@@ -521,8 +568,9 @@ const QiaWorkspaceScreen = () => {
             {isUmbilImpactTemplate(project.template_key) ? (
               <View style={styles.consent}>
                 <Text style={styles.sectionTitle}>Optional impact sharing</Text>
+                <Text style={styles.meta}>{QIA_IMPACT_SHARE_COPY}</Text>
                 <Text style={styles.meta}>
-                  Opting in shares only anonymised aggregate metrics. It never shares your name, email, notes, or reflections. This is not required to export the PDF.
+                  Progress: {Math.min(comparison.baseline.n, QIA_IMPACT_MIN_CYCLE_N)}/{QIA_IMPACT_MIN_CYCLE_N} Cycle 1 · {Math.min(comparison.post.n, QIA_IMPACT_MIN_CYCLE_N)}/{QIA_IMPACT_MIN_CYCLE_N} Cycle 2
                 </Text>
                 <Pressable
                   style={styles.outlineBtn}
@@ -710,13 +758,30 @@ const EntryStep = ({
       {project.metric_config.secondaryLabel ? (
         <>
           <Text style={styles.label}>{project.metric_config.secondaryLabel}</Text>
-          <TextInput style={styles.input} keyboardType="decimal-pad" value={secondary} onChangeText={setSecondary} />
+          <View style={styles.row}>
+            {[1, 2, 3, 4, 5].map((score) => (
+              <Pressable
+                key={score}
+                style={[styles.choice, secondary === String(score) && styles.choiceActive]}
+                onPress={() => setSecondary(String(score))}
+              >
+                <Text style={styles.body}>{score}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.meta}>1 = Low · 5 = High</Text>
         </>
       ) : null}
       {project.metric_config.categoryLabel ? (
         <>
           <Text style={styles.label}>{project.metric_config.categoryLabel}</Text>
-          <TextInput style={styles.input} value={category} onChangeText={setCategory} />
+          <TextInput
+            style={styles.input}
+            value={category}
+            onChangeText={setCategory}
+            placeholder="e.g. Routine, Urgent, 2WW"
+            placeholderTextColor="#94a3b8"
+          />
         </>
       ) : null}
       <Text style={styles.label}>Brief anonymised note (optional)</Text>

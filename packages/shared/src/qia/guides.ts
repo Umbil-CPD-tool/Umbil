@@ -13,7 +13,7 @@ export const QIA_STEP_GUIDES: { title: string; body: string }[] = [
   },
   {
     title: "Step 4 of 7 · Measure again",
-    body: "Log Cycle 2 with the same measure as Cycle 1 so the comparison is fair. After the first Cycle 2 case you will see a running average.",
+    body: "Log Cycle 2 with the same measure as Cycle 1 so the comparison is fair. After the first Cycle 2 case you will see a running comparison.",
   },
   {
     title: "Step 5 of 7 · Compare the two cycles",

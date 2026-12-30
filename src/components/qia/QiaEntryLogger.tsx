@@ -157,18 +157,26 @@ export const QiaEntryLogger = ({
           )}
         </label>
         {metric.secondaryLabel && (
-          <label className="text-sm">
+          <div className="text-sm">
             <span className="block font-semibold mb-1">{metric.secondaryLabel}</span>
-            <input
-              type="number"
-              min={0}
-              max={5}
-              step="1"
-              value={draft.secondary}
-              onChange={(event) => setDraft((current) => ({ ...current, secondary: event.target.value }))}
-              className="w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2"
-            />
-          </label>
+            <div className="flex flex-wrap gap-2">
+              {[1, 2, 3, 4, 5].map((score) => (
+                <button
+                  key={score}
+                  type="button"
+                  onClick={() => setDraft((current) => ({ ...current, secondary: String(score) }))}
+                  className={`h-9 w-9 rounded-full border text-sm font-bold ${
+                    draft.secondary === String(score)
+                      ? "border-[var(--umbil-brand-teal)] bg-[var(--umbil-brand-teal)] text-white"
+                      : "border-[var(--umbil-divider)] bg-[var(--umbil-surface)]"
+                  }`}
+                >
+                  {score}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-[var(--umbil-muted)]">1 = Low · 5 = High</p>
+          </div>
         )}
         {metric.categoryLabel && (
           <label className="text-sm">
@@ -177,9 +185,24 @@ export const QiaEntryLogger = ({
               type="text"
               maxLength={80}
               value={draft.category}
+              placeholder="e.g. Routine, Urgent, 2WW"
               onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))}
               className="w-full rounded-lg border border-[var(--umbil-divider)] bg-[var(--umbil-surface)] px-3 py-2"
             />
+            {metric.categoryLabel.toLowerCase().includes("referral") && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {["Routine", "Urgent", "2WW", "Advice & Guidance"].map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => setDraft((current) => ({ ...current, category: chip }))}
+                    className="rounded-full border border-[var(--umbil-divider)] px-2 py-1 text-xs"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            )}
           </label>
         )}
         <label className="text-sm sm:col-span-2">

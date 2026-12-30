@@ -20,6 +20,10 @@ export const QIA_TEMPLATES: QiaTemplate[] = [
       secondaryLabel: "Self-rated completeness (1-5)",
       categoryLabel: "Referral type/category",
       lowerIsBetter: true,
+      measurableOutcomes:
+        "Primary: median time per referral (minutes). Balancing: self-rated completeness (1-5).",
+      dataCollectionSchema:
+        "Log 10 consecutive routine or urgent referrals per cycle. Do not enter patient identifiers.",
     },
     targetSampleSize: 10,
     suggestedIntervention:
@@ -44,6 +48,10 @@ export const QIA_TEMPLATES: QiaTemplate[] = [
       secondaryLabel: "Self-rated confidence (1-5)",
       categoryLabel: "Query type/category",
       lowerIsBetter: true,
+      measurableOutcomes:
+        "Primary: median time to resolve a routine query (minutes). Balancing: self-rated confidence (1-5).",
+      dataCollectionSchema:
+        "Log 10 consecutive routine clinical queries per cycle. Do not enter patient identifiers.",
     },
     targetSampleSize: 10,
     suggestedIntervention:

@@ -183,7 +183,9 @@ const PortfolioScreen = () => {
       role_label: qiaTemplate.roleLabel || null,
       problem: qiaTemplate.key === "custom" ? qiaProblem : qiaTemplate.problem,
       smart_aim: qiaTemplate.key === "custom" ? qiaAim : qiaTemplate.smartAim,
-      metric_config: qiaTemplate.metricConfig,
+      metric_config: {
+        ...qiaTemplate.metricConfig,
+      },
       target_sample_size: qiaTemplate.targetSampleSize,
       intervention_details: {
         changeIntroduced: "",
@@ -947,7 +949,14 @@ const PortfolioScreen = () => {
                 />
               </>
             ) : (
-              <Text style={[styles.meta, { marginTop: 8 }]}>{qiaTemplate.summary}</Text>
+              <>
+                <Text style={[styles.meta, { marginTop: 8 }]}>{qiaTemplate.summary}</Text>
+                {qiaTemplate.key === "referral_writer" ? (
+                  <Text style={[styles.meta, { marginTop: 8 }]}>
+                    QIA is free. Referral Writer is limited on the free plan. Start the 7-day Umbil Pro trial if you need enough drafts for Cycle 2.
+                  </Text>
+                ) : null}
+              </>
             )}
             <View style={styles.modalActions}>
               <Pressable style={styles.modalCancel} onPress={() => setQiaCreateOpen(false)}>

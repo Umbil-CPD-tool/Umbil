@@ -6,6 +6,8 @@ import { supabase } from "@/lib/supabase";
 import { supabaseService } from "@/lib/supabaseService";
 import { CORS_HEADERS, corsPreflight } from "@/lib/cors";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { settleAccess } from "@/lib/billing/complimentary";
+import { ensureStudentPro } from "@/lib/studentPro";
 import { redactClinicalIdentifiers } from "@umbil/shared";
 import {
   fallbackDataSummary,
@@ -84,7 +86,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error }, { status: 400, headers: CORS_HEADERS });
   }
 
-  if (!checkRateLimit(`qia-coach:${userId}`, 40)) {
+  const settled = await settleAccess(userId);
+  const isPro = await ensureStudentPro(userId, settled.email, settled.is_pro);
+  if (!checkRateLimit(`qia-coach:${userId}`, isPro ? 40 : 15)) {
     return NextResponse.json(
       { error: "Too many QIA coach requests. Please wait and try again." },
       { status: 429, headers: CORS_HEADERS }
@@ -95,6 +99,8 @@ export async function POST(req: NextRequest) {
   const problem = redactClinicalIdentifiers(input.problem || "");
   const smartAim = redactClinicalIdentifiers(input.smartAim || "");
   const userText = redactClinicalIdentifiers(input.userText || "");
+  const title = redactClinicalIdentifiers(input.title || "");
+  const roleLabel = redactClinicalIdentifiers(input.roleLabel || "");
 
   let comparison: CycleComparison | null = input.comparison
     ? {
@@ -175,12 +181,12 @@ export async function POST(req: NextRequest) {
     draft_plan: {
       system:
         "You help UK clinicians draft a Quality Improvement Activity. Return JSON only: {\"smartAim\":\"...\",\"measurableOutcomes\":\"...\",\"dataCollectionSchema\":\"...\"}. The aim must be SMART. Do not invent patient identifiers. Keep each field under 800 characters.",
-      user: `Role: ${input.roleLabel || "clinician"}\nProblem: ${problem}`,
+      user: `Role: ${roleLabel || "clinician"}\nProblem: ${problem}`,
     },
     refine_aim: {
       system:
         "You critique a QIA SMART aim. Return JSON only: {\"critique\":\"...\"}. Point out vague wording and suggest a measurable rewrite. Do not lock the clinician into your wording.",
-      user: `Title: ${input.title || ""}\nAim: ${smartAim}\nMetric type: ${input.metricType || "duration"}`,
+      user: `Title: ${title}\nAim: ${smartAim}\nMetric type: ${input.metricType || "duration"}`,
     },
     data_summary: {
       system:
@@ -214,6 +220,29 @@ export async function POST(req: NextRequest) {
     const json = parsedJson.success ? parsedJson.data : null;
     if (!json) {
       return NextResponse.json(fallback(), { headers: CORS_HEADERS });
+    }
+
+    if (input.projectId) {
+      const { data: current } = await supabaseService
+        .from("qia_projects")
+        .select("metric_config")
+        .eq("id", input.projectId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (current) {
+        const metric =
+          current.metric_config && typeof current.metric_config === "object"
+            ? (current.metric_config as Record<string, unknown>)
+            : {};
+        await supabaseService
+          .from("qia_projects")
+          .update({
+            metric_config: { ...metric, aiAssisted: true },
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", input.projectId)
+          .eq("user_id", userId);
+      }
     }
 
     if (input.mode === "draft_plan") {

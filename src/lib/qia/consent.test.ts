@@ -6,7 +6,8 @@ import {
   buildAnonymisedImpactPayload,
 } from "./consent";
 import type { QiaEntry, QiaProject } from "./types";
-import { DEFAULT_METRIC_CONFIG, EMPTY_INTERVENTION, EMPTY_REFLECTION } from "./types";
+import { EMPTY_INTERVENTION, EMPTY_REFLECTION } from "./types";
+import { getQiaTemplate } from "./templates";
 
 const project = (overrides: Partial<QiaProject> = {}): QiaProject => ({
   id: "proj-1",
@@ -17,7 +18,7 @@ const project = (overrides: Partial<QiaProject> = {}): QiaProject => ({
   role_label: "GP",
   problem: "Referral letters take too long for Dr Jane Smith.",
   smart_aim: "Reduce time.",
-  metric_config: DEFAULT_METRIC_CONFIG,
+  metric_config: getQiaTemplate("referral_writer").metricConfig,
   target_sample_size: 10,
   intervention_details: {
     ...EMPTY_INTERVENTION,
@@ -74,6 +75,11 @@ describe("QIA consent and anonymisation payload", () => {
     assert.equal(payload.post_n, 1);
     assert.equal(payload.baseline_mean, 12);
     assert.equal(payload.post_mean, 8);
+    assert.equal(payload.headline_metric, "median");
+    assert.equal(payload.baseline_median, 12);
+    assert.equal(payload.post_median, 8);
+    assert.equal(payload.secondary_baseline_mean, 3);
+    assert.equal(payload.secondary_post_mean, 4);
     assert.equal(
       anonymisedPayloadContainsPii(payload, [
         "Jane Smith",

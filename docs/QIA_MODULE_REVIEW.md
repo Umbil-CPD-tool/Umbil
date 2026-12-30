@@ -10,6 +10,10 @@
 
 **Current product stance:** QIA is **free**. Clinicians can start any template, use the AI coach, and export the appraisal PDF without Umbil Pro.
 
+**Referral Writer caveat:** the featured Referral Writer QIA asks clinicians to use Umbil Referral Writer in Cycle 2. Referral Writer itself is still limited on the free plan (1 tool generation a month). The QIA UI now tells clinicians they can start the **7-day Umbil Pro trial** if they need enough Referral Writer runs for Cycle 2.
+
+**AI coach model:** Together AI `zai-org/GLM-5.3-Flash`. Coach buttons show a loading state such as “Drafting your aim…”, “Checking your aim…”, “Summarising results…”, or “Preparing questions…”.
+
 **How to use this pack**
 
 1. Read sections 1–4 for the clinical/product process.
@@ -58,7 +62,7 @@ The module is designed around common UK appraisal expectations:
 - Simple descriptive statistics (n, mean, median, min, max, absolute change, percentage change).
 - Duration projects headline the **median**, matching the featured SMART aims. Mean is still shown.
 - Compliance is stored as Yes/No (`1`/`0`) and displayed as Yes/n plus a percentage.
-- Optional secondary 1–5 scores are summarised as a balancing measure.
+- Optional secondary 1–5 scores are summarised as a balancing measure and logged with 1–5 tap buttons.
 - An explicit warning that samples under 10 per cycle are local observations, not proof of statistical significance.
 - Structured reflection covering what the data showed, what worked and the challenges, and how the change will be sustained or followed by another PDSA cycle.
 - Notes on team sharing and whether Cycle 2 confirmed good practice was already maintained.
@@ -108,13 +112,13 @@ Clinicians can jump to any step from the step chips. Progress is saved on the pr
 
 | Step | Name | What the clinician does |
 |---|---|---|
-| 1 | Aim | Edit title, role, problem, SMART aim, measurable outcomes, data-collection notes, metric type, target sample size. Metric type locks after the first logged case. Optional AI: **Refine Aim & Measures**. |
-| 2 | Baseline | Log cases. Duration metrics show a stopwatch. Case input shows the unit, for example `(minutes)`. Progress bar vs target n. Zero-PII warning. Continue is an outline button so Log case stays the primary action. |
-| 3 | Change | Record the change, date implemented, people/resources, early barriers. Referral Writer template can open Referral Writer. |
-| 4 | Re-measure | Log the same measure again. After the first Cycle 2 case, show running headline values for Cycle 2 and Cycle 1. |
+| 1 | Aim | Edit title, role, problem, SMART aim, measurable outcomes, data-collection notes, metric type, target sample size. Featured templates pre-fill outcomes and collection notes. Metric type locks after the first logged case. Optional AI: **Refine Aim & Measures**, with a loading label while it runs. |
+| 2 | Baseline | Log cases. Duration metrics show a stopwatch. Secondary 1–5 scores use tap buttons. Referral category has placeholder text and quick chips. Case input shows the unit, for example `(minutes)`. Progress bar vs target n. Zero-PII warning. Continue is an outline button so Log case stays the primary action. |
+| 3 | Change | Record the change, date implemented, people/resources, early barriers. **Use suggested change** fills the template suggestion. Referral Writer template can open Referral Writer and mentions the 7-day Pro trial. |
+| 4 | Re-measure | Log the same measure again. After the first Cycle 2 case, show running headline values for Cycle 2 and Cycle 1. Referral Writer projects can open Referral Writer from this step while timing cases. |
 | 5 | Results | Comparison table, headline change, secondary-score summary, bar chart, sample-size note. AI data summary is disabled until both cycles have at least one case. |
-| 6 | Reflect | Results recap strip, three appraisal prompts, team-sharing and good-practice notes. Optional AI reflection questions (does not write the reflection). Polish is disabled until the clinician has typed text. |
-| 7 | Export | Print/PDF, Learning Log with 30/60/90 minutes, optional PDP follow-up, mark completed on web. Umbil templates: optional anonymised impact consent after at least 3 cases in each cycle. |
+| 6 | Reflect | Results recap strip, three appraisal prompts, optional team-sharing and good-practice notes. AI reflection questions are disabled until both cycles have a case. Polish is muted until the clinician has typed text. |
+| 7 | Export | Split into Appraisal Report and Portfolio & Status. Print/PDF, Learning Log with 30/60/90 minutes, optional PDP follow-up, mark completed on web. Learning Log and PDP buttons show a saved state after first use. Umbil templates: optional anonymised impact consent after at least 3 cases in each cycle, with live unlock progress. |
 
 **Step 6 reflection prompts (exact product wording):**
 
@@ -216,7 +220,7 @@ Report contents:
 - Secondary score summary when present
 - Anonymised case log (cycle, case number, value, secondary score, note)
 - Three reflection answers, team sharing, and good-practice / follow-up notes
-- Footer: self-logged QI data; AI assistance Yes/No; clinician remains responsible
+- Footer: `Self-logged QI data (no patient-identifiable information). Optional AI coaching/wording assistance used: Yes/No. The clinician authored all reflections and takes responsibility for the veracity of this submission.`
 
 Filename pattern: `Umbil_QIA_Report_<slug>.pdf`
 
@@ -232,7 +236,10 @@ If the clinician opts in, Umbil stores:
 - role label (dropped if it looks like PII)
 - baseline n, post n
 - baseline mean, post mean
-- percentage change
+- baseline median, post median
+- headline metric (`median` for duration, `mean` otherwise)
+- percentage change for that headline metric
+- optional secondary/balancing score means
 - metric unit
 - consent version (`2026-12-25`)
 - `source_hash` = HMAC-SHA256 of `userId:projectId` using `QIA_CONSENT_PEPPER` if set, otherwise `SUPABASE_SERVICE_KEY`. Hashing fails closed if neither secret is configured.
@@ -264,8 +271,9 @@ Constants in `packages/shared/src/qia/gating.ts`:
 Coach API:
 
 - Requires a Bearer token
-- Rate-limited per user (`qia-coach:{userId}`, 40 requests / hour)
+- Rate-limited per user: 15 requests / hour on Free, 40 requests / hour on Pro
 - Does **not** require Pro
+- Redacts identifiers from problem, aim, user text, title, and role label
 - If `TOGETHER_API_KEY` is missing, or the model fails / returns unparsable JSON, it returns deterministic fallbacks with `fallback: true`
 
 There is no QIA-specific monthly usage counter.
@@ -367,6 +375,7 @@ Web wrappers that re-export shared code: `src/lib/qia/types.ts`, `stats.ts`, `st
 | File | Role |
 |---|---|
 | `supabase/migrations/20261225132101_qia_module.sql` | Tables, constraints, indexes, RLS, grants |
+| `supabase/migrations/20261230012000_qia_impact_headline_metrics.sql` | Adds median, headline metric, and secondary score columns to anonymised impact |
 | `src/lib/qia/stats.test.ts` | Stats |
 | `src/lib/qia/validation.test.ts` | Zod |
 | `src/lib/qia/consent.test.ts` | Anonymised payload / PII checks |
@@ -550,9 +559,9 @@ Current limits of those controls:
 These are current behaviours, useful when proposing improvements:
 
 1. **Navigation:** QIA is inside Appraisals. `/qia` is only a redirect. Workspaces still live at `/qia/[id]`.
-2. **QIA is free:** templates, AI coach, and PDF export do not require Pro.
+2. **QIA is free:** templates, AI coach, and PDF export do not require Pro. Referral Writer itself is still capped on the free plan; the UI points clinicians to the 7-day Pro trial.
 3. **Two-cycle only:** there is no third PDSA cycle or run chart over time. Secondary 1–5 scores are now summarised as a balancing measure.
-4. **Duration headline is median.** Mean is still shown. Anonymised impact still stores means in the mean columns.
+4. **Duration headline is median.** Mean is still shown. Anonymised impact stores means, medians, headline metric, and secondary score means, and `pct_change` follows the headline metric.
 5. **Compliance display:** stored 0/1, shown as Yes/n and percentage.
 6. **Sample-size threshold is n < 10** in both the UI and the AI summary.
 7. **Steps are not locked.** A clinician can open Export before logging cases.

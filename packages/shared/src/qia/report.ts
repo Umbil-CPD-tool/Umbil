@@ -114,7 +114,7 @@ export const buildQiaReport = (input: {
       sustainAndNext: project.reflection.sustainAndNext || "Not recorded.",
     },
     footer:
-      `This report contains self-logged quality improvement data. No patient-identifiable data (names, dates of birth, NHS/CHI numbers) should be included. Data and reflections authored by the clinician. Optional AI coaching/wording assistance used: ${project.metric_config.aiAssisted ? "Yes" : "No"}. Umbil is a clinical support tool; the clinician remains responsible for the accuracy of the QIA.`,
+      `Self-logged QI data (no patient-identifiable information). Optional AI coaching/wording assistance used: ${project.metric_config.aiAssisted ? "Yes" : "No"}. The clinician authored all reflections and takes responsibility for the veracity of this submission.`,
   };
 };
 

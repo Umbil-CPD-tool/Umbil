@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Download, Printer, Sparkles } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, Loader2, Printer, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { addCPD, addPDP } from "@/lib/store";
 import { getMyProfile } from "@/lib/profile";
@@ -36,7 +36,7 @@ import {
   type QiaReflection,
 } from "@/lib/qia/types";
 import { entrySchema, parseOrError } from "@/lib/qia/validation";
-import { QIA_STEP_GUIDES } from "@umbil/shared";
+import { QIA_IMPACT_SHARE_COPY, QIA_STEP_GUIDES, reflectionHasContent } from "@umbil/shared";
 
 const STEPS = [
   "Aim",
@@ -66,6 +66,8 @@ export const QiaWorkspace = () => {
   const [consentBusy, setConsentBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [cpdMinutes, setCpdMinutes] = useState(30);
+  const [logSaved, setLogSaved] = useState(false);
+  const [pdpSaved, setPdpSaved] = useState(false);
 
   const load = useCallback(async () => {
     const {
@@ -86,6 +88,13 @@ export const QiaWorkspace = () => {
       return;
     }
     const nextProject = normalizeProject(data as Record<string, unknown>);
+    const template = getQiaTemplate(nextProject.template_key);
+    if (!nextProject.metric_config.measurableOutcomes && template.metricConfig.measurableOutcomes) {
+      nextProject.metric_config.measurableOutcomes = template.metricConfig.measurableOutcomes;
+    }
+    if (!nextProject.metric_config.dataCollectionSchema && template.metricConfig.dataCollectionSchema) {
+      nextProject.metric_config.dataCollectionSchema = template.metricConfig.dataCollectionSchema;
+    }
     const { data: entryRows } = await supabase
       .from("qia_entries")
       .select("*")
@@ -358,7 +367,7 @@ export const QiaWorkspace = () => {
       alert(error.message === "LIMIT_REACHED" ? "You've used this month's free learning log." : "Could not save to the Learning Log.");
       return;
     }
-    alert("Saved to Learning Log.");
+    setLogSaved(true);
   };
 
   if (loading || !project || !comparison) {
@@ -389,9 +398,12 @@ export const QiaWorkspace = () => {
               {QIA_STATUS_LABELS[project.status]} · Step {step} of 7
             </p>
           </div>
-          <button type="button" onClick={() => void persistProject({})} className="btn btn--outline text-sm">
-            {saving ? "Saving…" : "Save progress"}
-          </button>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-[var(--umbil-muted)]">{saving ? "Saving…" : "Saved"}</span>
+            <button type="button" onClick={() => void persistProject({})} className="btn btn--outline text-sm">
+              {saving ? "Saving…" : "Save progress"}
+            </button>
+          </div>
         </div>
 
         <div className="rounded-xl border border-[var(--umbil-brand-teal)]/20 bg-[var(--umbil-brand-teal)]/5 p-4 mb-6">
@@ -546,7 +558,8 @@ export const QiaWorkspace = () => {
               }}
               className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm"
             >
-              <Sparkles size={16} /> AI QIA Coach: Refine Aim & Measures
+              {aiBusy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+              {aiBusy ? "Checking your aim…" : "AI QIA Coach: Refine Aim & Measures"}
             </button>
             {coachText && (
               <p className="text-sm bg-[var(--umbil-hover-bg)] rounded-lg p-3 text-[var(--umbil-text)]">{coachText}</p>
@@ -585,6 +598,19 @@ export const QiaWorkspace = () => {
         {step === 4 && (
           <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6 space-y-4">
             <h2 className="text-xl font-bold">Repeat Measurements (Cycle 2)</h2>
+            {project.template_key === "referral_writer" && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 space-y-2">
+                <p>Open Referral Writer while you time Cycle 2 cases. Free accounts get 1 Referral Writer draft a month. Start the 7-day Umbil Pro trial if you need enough runs for this cycle.</p>
+                <a
+                  href="/dashboard?tool=referral"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn--outline inline-flex flex-row items-center gap-2"
+                >
+                  Open Referral Writer in a new tab <ExternalLink size={14} />
+                </a>
+              </div>
+            )}
             {postCount > 0 && (
               <div className="rounded-xl border border-[var(--umbil-brand-teal)]/20 bg-[var(--umbil-brand-teal)]/5 p-4 text-sm">
                 Cycle 2 running {project.metric_config.type === "duration" ? "median" : "average"}: <strong>{formatMetricStat(postMean, project.metric_config.type)}</strong> {project.metric_config.unit}
@@ -665,7 +691,8 @@ export const QiaWorkspace = () => {
               }}
               className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm"
             >
-              <Sparkles size={16} /> AI Data Summary
+              {aiBusy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+              {aiBusy ? "Summarising results…" : "AI Data Summary"}
             </button>
             {!resultsReady && (
               <p className="text-xs text-[var(--umbil-muted)]">Log at least one Cycle 1 case and one Cycle 2 case to summarise the results.</p>
@@ -704,66 +731,90 @@ export const QiaWorkspace = () => {
         {step === 7 && (
           <div className="space-y-5">
             <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6">
-              <h2 className="text-xl font-bold mb-2">Export Appraisal PDF</h2>
-              <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={printReport} className="btn btn--outline inline-flex flex-row items-center gap-2">
-                    <Printer size={16} /> Print
-                  </button>
-                  <button type="button" onClick={() => void exportPdf()} disabled={pdfBusy} className="btn btn--primary inline-flex flex-row items-center gap-2">
-                    <Download size={16} /> {pdfBusy ? "Preparing PDF…" : "Download PDF"}
-                  </button>
-                  <label className="text-sm flex items-center gap-2">
-                    CPD minutes
-                    <select
-                      value={cpdMinutes}
-                      onChange={(event) => setCpdMinutes(Number(event.target.value))}
-                      className="rounded-lg border border-[var(--umbil-divider)] px-2 py-1"
-                    >
-                      <option value={30}>30</option>
-                      <option value={60}>60</option>
-                      <option value={90}>90</option>
-                    </select>
-                  </label>
-                  <button type="button" onClick={() => void saveToLog()} className="btn btn--outline">
-                    Save to Learning Log
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const { error } = await addPDP({
-                        title: `Follow up QIA: ${project.title}`,
-                        timeline: "3 months",
-                        activities: [
-                          project.reflection.sustainAndNext || "Repeat the same measure and review whether the change has been sustained.",
-                        ],
-                      });
-                      alert(error ? "Could not add a PDP goal." : "Added a PDP follow-up goal.");
-                    }}
-                    className="btn btn--outline"
-                  >
-                    Add PDP follow-up
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void persistProject({ status: "completed", current_step: 7 })}
-                    className="btn btn--outline"
-                  >
-                    Mark completed
-                  </button>
+              <h2 className="text-xl font-bold mb-4">Export Appraisal PDF</h2>
+              {(comparison.baseline.n === 0 || comparison.post.n === 0 || !reflectionHasContent(project.reflection)) && (
+                <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  Cycle 1, Cycle 2, or the three core reflections are still incomplete. You can still export, but the appraisal report will show gaps.
+                </p>
+              )}
+              <div className="space-y-4">
+                <div>
+                  <p className="text-sm font-semibold mb-2">Appraisal Report</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => void exportPdf()} disabled={pdfBusy} className="btn btn--primary inline-flex flex-row items-center gap-2">
+                      <Download size={16} /> {pdfBusy ? "Preparing PDF…" : "Download PDF"}
+                    </button>
+                    <button type="button" onClick={printReport} className="btn btn--outline inline-flex flex-row items-center gap-2">
+                      <Printer size={16} /> Print
+                    </button>
+                  </div>
                 </div>
+                <div>
+                  <p className="text-sm font-semibold mb-2">Portfolio & Status</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="text-sm flex items-center gap-2">
+                      CPD minutes
+                      <select
+                        value={cpdMinutes}
+                        onChange={(event) => setCpdMinutes(Number(event.target.value))}
+                        className="rounded-lg border border-[var(--umbil-divider)] px-2 py-1"
+                      >
+                        <option value={30}>30</option>
+                        <option value={60}>60</option>
+                        <option value={90}>90</option>
+                      </select>
+                    </label>
+                    <button type="button" onClick={() => void saveToLog()} disabled={logSaved} className="btn btn--outline">
+                      {logSaved ? "Saved to Learning Log ✓" : "Save to Learning Log"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pdpSaved}
+                      onClick={async () => {
+                        const { error } = await addPDP({
+                          title: `Follow up QIA: ${project.title}`,
+                          timeline: "3 months",
+                          activities: [
+                            project.reflection.sustainAndNext || "Repeat the same measure and review whether the change has been sustained.",
+                          ],
+                        });
+                        if (error) {
+                          alert("Could not add a PDP goal.");
+                          return;
+                        }
+                        setPdpSaved(true);
+                      }}
+                      className="btn btn--outline"
+                    >
+                      {pdpSaved ? "Added to PDP ✓" : "Add PDP follow-up"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={comparison.post.n < 1 || !reflectionHasContent(project.reflection)}
+                      title={
+                        comparison.post.n < 1 || !reflectionHasContent(project.reflection)
+                          ? "Log at least one Cycle 2 case and complete the three core reflections first."
+                          : undefined
+                      }
+                      onClick={() => void persistProject({ status: "completed", current_step: 7 })}
+                      className="btn btn--outline"
+                    >
+                      Mark completed
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {isUmbilImpactTemplate(project.template_key) && (
               <div className="bg-[var(--umbil-surface)] border border-[var(--umbil-card-border)] rounded-xl p-6">
                 <h3 className="font-bold text-[var(--umbil-text)] mb-2">Optional impact sharing</h3>
                 <p className="text-sm text-[var(--umbil-muted)] mb-4">
-                  Opting in shares only anonymised aggregate metrics (role, sample size, baseline mean, post-intervention mean, percentage change, and template type). It never shares your name, email, case notes, or free-text reflections. This is optional and is not required to download the PDF.
+                  {QIA_IMPACT_SHARE_COPY}
                 </p>
-                {!impactReady && !project.consent_shared && (
-                  <p className="text-sm text-[var(--umbil-muted)] mb-3">
-                    Sharing unlocks after at least {QIA_IMPACT_MIN_CYCLE_N} cases in Cycle 1 and Cycle 2.
-                  </p>
-                )}
+                <p className="text-sm text-[var(--umbil-muted)] mb-3">
+                  Progress: {Math.min(comparison.baseline.n, QIA_IMPACT_MIN_CYCLE_N)}/{QIA_IMPACT_MIN_CYCLE_N} Cycle 1 · {Math.min(comparison.post.n, QIA_IMPACT_MIN_CYCLE_N)}/{QIA_IMPACT_MIN_CYCLE_N} Cycle 2
+                </p>
                 <label className="flex items-start gap-3 text-sm">
                   <input
                     type="checkbox"
@@ -817,15 +868,29 @@ const InterventionStep = ({
       <p className="text-sm text-[var(--umbil-muted)]">
         Suggested starting point: {getQiaTemplate(project.template_key).suggestedIntervention || "Describe the one change you introduced."}
       </p>
-      {project.template_key === "referral_writer" && (
-        <a
-          href="/dashboard?tool=referral"
-          target="_blank"
-          rel="noreferrer"
-          className="btn btn--outline inline-flex"
+      {getQiaTemplate(project.template_key).suggestedIntervention && (
+        <button
+          type="button"
+          onClick={() => update({ changeIntroduced: getQiaTemplate(project.template_key).suggestedIntervention })}
+          className="btn btn--outline text-sm"
         >
-          Open Referral Writer in a new tab
-        </a>
+          Use suggested change
+        </button>
+      )}
+      {project.template_key === "referral_writer" && (
+        <div className="space-y-2">
+          <p className="text-sm text-[var(--umbil-muted)]">
+            Referral Writer is limited on the free plan. You can start the 7-day Umbil Pro trial if you want enough drafts for Cycle 2.
+          </p>
+          <a
+            href="/dashboard?tool=referral"
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn--outline inline-flex flex-row items-center gap-2"
+          >
+            Open Referral Writer in a new tab <ExternalLink size={14} />
+          </a>
+        </div>
       )}
       <label className="block text-sm">
         <span className="font-semibold">What change did you introduce?</span>
@@ -912,9 +977,19 @@ const ReflectionStep = ({
           {formatPercent(comparison.percentChange)}
         </p>
       </div>
-      <button type="button" disabled={aiBusy} onClick={() => void onCoach()} className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm">
-        <Sparkles size={16} /> AI Reflection Coach
+      <button
+        type="button"
+        disabled={aiBusy || comparison.baseline.n === 0 || comparison.post.n === 0}
+        title={comparison.baseline.n === 0 || comparison.post.n === 0 ? "Log at least one case in both cycles before requesting reflection questions." : undefined}
+        onClick={() => void onCoach()}
+        className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm"
+      >
+        <Sparkles size={16} className={aiBusy ? "animate-spin" : undefined} />
+        {aiBusy ? "Preparing questions…" : "AI Reflection Coach"}
       </button>
+      {(comparison.baseline.n === 0 || comparison.post.n === 0) && (
+        <p className="text-xs text-[var(--umbil-muted)]">Log at least one Cycle 1 case and one Cycle 2 case to get reflection questions.</p>
+      )}
       {questions.length > 0 && (
         <ul className="list-disc pl-5 text-sm space-y-1">
           {questions.map((question) => (
@@ -935,14 +1010,14 @@ const ReflectionStep = ({
             type="button"
             disabled={aiBusy || !project.reflection[field.key].trim()}
             onClick={() => void onPolish(field.key)}
-            className="mt-2 text-xs font-bold text-[var(--umbil-brand-teal)]"
+            className="mt-2 text-xs font-bold text-[var(--umbil-brand-teal)] disabled:opacity-40 disabled:cursor-not-allowed disabled:text-slate-400"
           >
-            Tighten / Polish my wording
+            {aiBusy ? "Polishing…" : "Tighten / Polish my wording"}
           </button>
         </label>
       ))}
       <label className="block text-sm">
-        <span className="font-semibold">How will you share these findings with the practice or team?</span>
+        <span className="font-semibold">How will you share these findings with the practice or team? (optional)</span>
         <textarea
           value={project.metric_config.teamSharing ?? ""}
           onChange={(event) =>
@@ -956,7 +1031,7 @@ const ReflectionStep = ({
         />
       </label>
       <label className="block text-sm">
-        <span className="font-semibold">If Cycle 2 confirms good practice was already maintained, note that here</span>
+        <span className="font-semibold">Good practice maintained (optional)</span>
         <textarea
           value={project.metric_config.practiceMaintained ?? ""}
           onChange={(event) =>
@@ -966,6 +1041,7 @@ const ReflectionStep = ({
             })
           }
           rows={3}
+          placeholder="If Cycle 2 confirms good practice was already maintained, note that here."
           className="mt-1 w-full rounded-lg border border-[var(--umbil-divider)] px-3 py-2"
         />
       </label>

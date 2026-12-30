@@ -10,7 +10,12 @@ export type AnonymisedImpactPayload = {
   post_n: number;
   baseline_mean: number | null;
   post_mean: number | null;
+  baseline_median: number | null;
+  post_median: number | null;
+  headline_metric: "median" | "mean";
   pct_change: number | null;
+  secondary_baseline_mean: number | null;
+  secondary_post_mean: number | null;
   metric_unit: string | null;
   consent_version: string;
 };
@@ -36,6 +41,7 @@ export const buildAnonymisedImpactPayload = (
 
   const metric = project.metric_config as QiaMetricConfig;
   const comparison = compareCycles(entries, metric);
+  const headlineMetric = metric.type === "duration" ? "median" : "mean";
 
   return {
     template_key: project.template_key,
@@ -44,7 +50,12 @@ export const buildAnonymisedImpactPayload = (
     post_n: comparison.post.n,
     baseline_mean: comparison.baseline.mean,
     post_mean: comparison.post.mean,
+    baseline_median: comparison.baseline.median,
+    post_median: comparison.post.median,
+    headline_metric: headlineMetric,
     pct_change: comparison.percentChange,
+    secondary_baseline_mean: comparison.secondary?.baselineMean ?? null,
+    secondary_post_mean: comparison.secondary?.postMean ?? null,
     metric_unit: metric.unit ? String(metric.unit).slice(0, 40) : null,
     consent_version: QIA_IMPACT_CONSENT_VERSION,
   };
@@ -69,7 +80,15 @@ export const ANONYMISED_IMPACT_KEYS = [
   "post_n",
   "baseline_mean",
   "post_mean",
+  "baseline_median",
+  "post_median",
+  "headline_metric",
   "pct_change",
+  "secondary_baseline_mean",
+  "secondary_post_mean",
   "metric_unit",
   "consent_version",
 ] as const;
+
+export const QIA_IMPACT_SHARE_COPY =
+  "Opting in shares only anonymised aggregate metrics: role, sample size, baseline and Cycle 2 mean, baseline and Cycle 2 median, headline metric, percentage change for that headline metric, optional secondary score means, metric unit, and template type. It never shares your name, email, case notes, or free-text reflections. This is optional and is not required to download the PDF.";

@@ -28,6 +28,7 @@ export const QiaDashboard = ({
   const [selected, setSelected] = useState<QiaTemplate>(QIA_TEMPLATES[0]);
   const [problemDraft, setProblemDraft] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
+  const [usedAiDraft, setUsedAiDraft] = useState(false);
   const [creating, setCreating] = useState(false);
   const [customAim, setCustomAim] = useState("");
   const [customOutcomes, setCustomOutcomes] = useState("");
@@ -71,6 +72,7 @@ export const QiaDashboard = ({
     setCustomOutcomes("");
     setCustomSchema("");
     setCustomTitle("Custom QIA");
+    setUsedAiDraft(false);
     setModalOpen(true);
   };
 
@@ -98,6 +100,7 @@ export const QiaDashboard = ({
       setCustomAim(json.smartAim || "");
       setCustomOutcomes(json.measurableOutcomes || "");
       setCustomSchema(json.dataCollectionSchema || "");
+      setUsedAiDraft(!json.fallback);
     } catch (error) {
       console.error(error);
       alert("Could not draft a plan. You can still write the aim yourself.");
@@ -123,8 +126,15 @@ export const QiaDashboard = ({
       smart_aim: selected.key === "custom" ? customAim : selected.smartAim,
       metric_config: {
         ...selected.metricConfig,
-        measurableOutcomes: selected.key === "custom" ? customOutcomes : undefined,
-        dataCollectionSchema: selected.key === "custom" ? customSchema : undefined,
+        measurableOutcomes:
+          selected.key === "custom"
+            ? customOutcomes
+            : selected.metricConfig.measurableOutcomes,
+        dataCollectionSchema:
+          selected.key === "custom"
+            ? customSchema
+            : selected.metricConfig.dataCollectionSchema,
+        aiAssisted: usedAiDraft,
       },
       target_sample_size: selected.targetSampleSize,
     };
@@ -311,6 +321,11 @@ export const QiaDashboard = ({
                 <p><strong>Aim:</strong> {selected.smartAim}</p>
                 <p><strong>Measure:</strong> {selected.metricConfig.primaryLabel} ({selected.metricConfig.unit}), {selected.targetSampleSize} cases per cycle.</p>
                 <p><strong>Suggested change:</strong> {selected.suggestedIntervention}</p>
+                {selected.key === "referral_writer" && (
+                  <p className="text-[var(--umbil-muted)]">
+                    QIA itself is free. Referral Writer is limited on the free plan (1 draft a month). You can start the 7-day Umbil Pro trial if you want enough Referral Writer runs for Cycle 2.
+                  </p>
+                )}
               </div>
             )}
 
@@ -339,7 +354,7 @@ export const QiaDashboard = ({
                   disabled={aiBusy}
                   className="btn btn--outline inline-flex flex-row items-center gap-2 text-sm"
                 >
-                  <Sparkles size={16} /> {aiBusy ? "Drafting…" : "AI-guided draft"}
+                  <Sparkles size={16} className={aiBusy ? "animate-spin" : undefined} /> {aiBusy ? "Drafting your aim…" : "AI-guided draft"}
                 </button>
                 <p className="text-xs text-[var(--umbil-muted)]">
                   You can write the aim yourself, or use the AI draft. Everything stays editable.

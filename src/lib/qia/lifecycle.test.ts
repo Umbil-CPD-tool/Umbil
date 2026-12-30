@@ -115,6 +115,7 @@ describe("QIA lifecycle without live services", () => {
     assert.match(html, /Quality Improvement Activity Report/);
     assert.match(html, /2.00/);
     assert.match(html, /Optional AI coaching/);
+    assert.match(html, /takes responsibility for the veracity/);
 
     const shared = buildAnonymisedImpactPayload(project, entries);
     assert.ok(shared);
