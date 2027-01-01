@@ -37,8 +37,19 @@ import {
   createQiaProject,
   listQiaProjects,
 } from "@/lib/store/qia";
-import { deleteQiaProjectRemote } from "@/lib/qiaApi";
-import { QIA_STATUS_LABELS, QIA_TEMPLATES, qiaRoleLabelFromProfile, type QiaProject, type QiaTemplate } from "@umbil/shared";
+import { callQiaCoach, deleteQiaProjectRemote } from "@/lib/qiaApi";
+import {
+  QIA_CUSTOM_PRESETS,
+  QIA_METRIC_LABELS,
+  QIA_METRIC_TYPES,
+  QIA_STATUS_LABELS,
+  QIA_TEMPLATES,
+  qiaRoleLabelFromProfile,
+  type QiaCustomPreset,
+  type QiaMetricType,
+  type QiaProject,
+  type QiaTemplate,
+} from "@umbil/shared";
 import { TEACHING_ACTIVITY_TYPES } from "@/lib/teachingQuestions";
 import { getCPD } from "@/lib/store/cpd";
 import { addPDP, deletePDP, getPDP } from "@/lib/store/pdp";
@@ -74,10 +85,25 @@ const PortfolioScreen = () => {
   const [teaching, setTeaching] = useState<TeachingFeedbackForm[]>([]);
   const [qiaProjects, setQiaProjects] = useState<QiaProject[]>([]);
   const [qiaCreateOpen, setQiaCreateOpen] = useState(false);
+  const [qiaModalTab, setQiaModalTab] = useState<"umbil" | "presets">("umbil");
   const [qiaTemplate, setQiaTemplate] = useState<QiaTemplate>(QIA_TEMPLATES[0]);
+  const [qiaPresetId, setQiaPresetId] = useState<string | null>(null);
   const [qiaProblem, setQiaProblem] = useState("");
   const [qiaAim, setQiaAim] = useState("");
-  const [qiaTitle, setQiaTitle] = useState("Custom QIA");
+  const [qiaTitle, setQiaTitle] = useState("");
+  const [qiaMetricType, setQiaMetricType] = useState<QiaMetricType>("compliance");
+  const [qiaPrimaryLabel, setQiaPrimaryLabel] = useState("Standard met (Yes/No)");
+  const [qiaUnit, setQiaUnit] = useState("%");
+  const [qiaLowerIsBetter, setQiaLowerIsBetter] = useState(false);
+  const [qiaSecondaryLabel, setQiaSecondaryLabel] = useState("");
+  const [qiaCategoryLabel, setQiaCategoryLabel] = useState("");
+  const [qiaQuickChips, setQiaQuickChips] = useState<string[]>([]);
+  const [qiaSuggestedIntervention, setQiaSuggestedIntervention] = useState("");
+  const [qiaOutcomes, setQiaOutcomes] = useState("");
+  const [qiaSchema, setQiaSchema] = useState("");
+  const [qiaSampleSize, setQiaSampleSize] = useState(10);
+  const [qiaAiBusy, setQiaAiBusy] = useState(false);
+  const [qiaUsedAi, setQiaUsedAi] = useState(false);
   const [cpdTags, setCpdTags] = useState<string[]>([]);
 
   const [title, setTitle] = useState("");
@@ -171,30 +197,161 @@ const PortfolioScreen = () => {
     setCreateOpen(true);
   };
 
+  const defaultUnitForMetric = (type: QiaMetricType) =>
+    type === "duration" ? "minutes" : type === "compliance" ? "%" : type === "score" ? "score" : "count";
+
+  const openQiaModal = () => {
+    setQiaModalTab("umbil");
+    setQiaTemplate(QIA_TEMPLATES[0]);
+    setQiaPresetId(null);
+    setQiaTitle("");
+    setQiaProblem("");
+    setQiaAim("");
+    setQiaMetricType("compliance");
+    setQiaPrimaryLabel("Standard met (Yes/No)");
+    setQiaUnit("%");
+    setQiaLowerIsBetter(false);
+    setQiaSecondaryLabel("");
+    setQiaCategoryLabel("");
+    setQiaQuickChips([]);
+    setQiaSuggestedIntervention("");
+    setQiaOutcomes("");
+    setQiaSchema("");
+    setQiaSampleSize(QIA_TEMPLATES[0].targetSampleSize);
+    setQiaUsedAi(false);
+    setQiaCreateOpen(true);
+  };
+
+  const applyQiaPreset = (preset: QiaCustomPreset) => {
+    setQiaModalTab("presets");
+    setQiaTemplate(QIA_TEMPLATES[2]);
+    setQiaPresetId(preset.id);
+    setQiaTitle(preset.title);
+    setQiaProblem(preset.problem);
+    setQiaAim(preset.smartAim);
+    setQiaMetricType(preset.metricConfig.type);
+    setQiaPrimaryLabel(preset.metricConfig.primaryLabel);
+    setQiaUnit(preset.metricConfig.unit);
+    setQiaLowerIsBetter(preset.metricConfig.lowerIsBetter);
+    setQiaSecondaryLabel(preset.metricConfig.secondaryLabel ?? "");
+    setQiaCategoryLabel(preset.metricConfig.categoryLabel ?? "");
+    setQiaQuickChips(preset.metricConfig.categoryQuickChips ?? []);
+    setQiaSuggestedIntervention(preset.metricConfig.suggestedIntervention ?? "");
+    setQiaOutcomes(preset.metricConfig.measurableOutcomes ?? "");
+    setQiaSchema(preset.metricConfig.dataCollectionSchema ?? "");
+    setQiaSampleSize(preset.targetSampleSize);
+    setQiaUsedAi(false);
+  };
+
+  const requestCloseQiaModal = () => {
+    const hasDraft =
+      qiaModalTab === "presets" &&
+      Boolean(qiaTitle.trim() || qiaProblem.trim() || qiaAim.trim());
+    if (!hasDraft) {
+      setQiaCreateOpen(false);
+      return;
+    }
+    Alert.alert("Discard QIA draft?", "Your unsaved QIA details will be cleared.", [
+      { text: "Keep editing", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: () => setQiaCreateOpen(false) },
+    ]);
+  };
+
+  const draftQiaWithAi = async () => {
+    if (!qiaProblem.trim()) {
+      Alert.alert("Describe the problem first", "Write 1–2 plain sentences about the local clinical gap before generating a draft.");
+      return;
+    }
+    setQiaAiBusy(true);
+    try {
+      const profile = await getMyProfile();
+      const json = await callQiaCoach({
+        mode: "draft_plan",
+        problem: qiaProblem.trim(),
+        roleLabel: profile?.grade ?? undefined,
+      });
+      if (json.smartAim) setQiaAim(String(json.smartAim));
+      if (json.measurableOutcomes) setQiaOutcomes(String(json.measurableOutcomes));
+      if (json.dataCollectionSchema) setQiaSchema(String(json.dataCollectionSchema));
+      if (
+        typeof json.metricType === "string" &&
+        (QIA_METRIC_TYPES as readonly string[]).includes(json.metricType)
+      ) {
+        const nextType = json.metricType as QiaMetricType;
+        setQiaMetricType(nextType);
+        setQiaUnit(json.unit ? String(json.unit) : defaultUnitForMetric(nextType));
+      }
+      if (json.primaryLabel) setQiaPrimaryLabel(String(json.primaryLabel));
+      if (typeof json.lowerIsBetter === "boolean") setQiaLowerIsBetter(json.lowerIsBetter);
+      if (json.secondaryLabel) setQiaSecondaryLabel(String(json.secondaryLabel));
+      if (json.suggestedIntervention) setQiaSuggestedIntervention(String(json.suggestedIntervention));
+      setQiaUsedAi(!json.fallback);
+    } catch (error) {
+      Alert.alert("AI draft unavailable", error instanceof Error ? error.message : "You can still edit your aim directly.");
+    } finally {
+      setQiaAiBusy(false);
+    }
+  };
+
   const startQia = async () => {
-    if (qiaTemplate.key === "custom" && !qiaProblem.trim()) {
+    const isCustom = qiaModalTab === "presets" || qiaTemplate.key === "custom";
+    if (isCustom && !qiaProblem.trim()) {
       Alert.alert("Describe the problem", "Write one or two sentences about the local problem first.");
       return;
     }
+    const boundedSample = Math.max(1, Math.min(200, Math.round(qiaSampleSize || 10)));
     setCreating(true);
     const profile = await getMyProfile();
-    const { data, error } = await createQiaProject({
-      title: qiaTemplate.key === "custom" ? qiaTitle.trim() || "Custom QIA" : qiaTemplate.title,
-      template_key: qiaTemplate.key,
-      role_label: qiaRoleLabelFromProfile(profile?.grade, qiaTemplate.roleLabel),
-      problem: qiaTemplate.key === "custom" ? qiaProblem : qiaTemplate.problem,
-      smart_aim: qiaTemplate.key === "custom" ? qiaAim : qiaTemplate.smartAim,
-      metric_config: {
-        ...qiaTemplate.metricConfig,
-      },
-      target_sample_size: qiaTemplate.targetSampleSize,
-      intervention_details: {
-        changeIntroduced: "",
-        implementedOn: "",
-        peopleAndResources: "",
-        earlyBarriers: "",
-      },
-    });
+    const { data, error } = await createQiaProject(
+      isCustom
+        ? {
+            title: qiaTitle.trim() || "Custom QIA",
+            template_key: "custom",
+            role_label: qiaRoleLabelFromProfile(profile?.grade, ""),
+            problem: qiaProblem.trim(),
+            smart_aim: qiaAim.trim(),
+            metric_config: {
+              type: qiaMetricType,
+              primaryLabel: qiaPrimaryLabel.trim() || "Primary measure",
+              unit: qiaUnit.trim() || defaultUnitForMetric(qiaMetricType),
+              lowerIsBetter: qiaLowerIsBetter,
+              ...(qiaSecondaryLabel.trim() ? { secondaryLabel: qiaSecondaryLabel.trim() } : {}),
+              ...(qiaCategoryLabel.trim() ? { categoryLabel: qiaCategoryLabel.trim() } : {}),
+              ...(qiaQuickChips.length > 0 ? { categoryQuickChips: qiaQuickChips } : {}),
+              ...(qiaSuggestedIntervention.trim()
+                ? { suggestedIntervention: qiaSuggestedIntervention.trim() }
+                : {}),
+              measurableOutcomes: qiaOutcomes.trim() || undefined,
+              dataCollectionSchema: qiaSchema.trim() || undefined,
+              aiAssisted: qiaUsedAi,
+            },
+            target_sample_size: boundedSample,
+            intervention_details: {
+              changeIntroduced: "",
+              implementedOn: "",
+              peopleAndResources: "",
+              earlyBarriers: "",
+            },
+          }
+        : {
+            title: qiaTemplate.title,
+            template_key: qiaTemplate.key,
+            role_label: qiaRoleLabelFromProfile(profile?.grade, qiaTemplate.roleLabel),
+            problem: qiaTemplate.problem,
+            smart_aim: qiaTemplate.smartAim,
+            metric_config: {
+              ...qiaTemplate.metricConfig,
+              aiAssisted: false,
+            },
+            target_sample_size: boundedSample,
+            intervention_details: {
+              changeIntroduced: "",
+              implementedOn: "",
+              peopleAndResources: "",
+              earlyBarriers: "",
+            },
+          }
+    );
     setCreating(false);
     if (error || !data) {
       Alert.alert("Could not start this QIA", error?.message || "Please try again.");
@@ -433,7 +590,7 @@ const PortfolioScreen = () => {
         {tab !== "pdp" ? (
           <Pressable
             style={styles.hubNewBtn}
-            onPress={() => (tab === "qia" ? setQiaCreateOpen(true) : openCreate(tab))}
+            onPress={() => (tab === "qia" ? openQiaModal() : openCreate(tab))}
           >
             <Ionicons name="add" size={20} color="#fff" />
             <Text style={styles.hubNewBtnText}>
@@ -455,7 +612,7 @@ const PortfolioScreen = () => {
             >
               <Ionicons
                 name="school-outline"
-                size={18}
+                size={15}
                 color={tab === "tf" ? colors.primary : colors.textMuted}
               />
               <Text
@@ -464,8 +621,10 @@ const PortfolioScreen = () => {
                   tab === "tf" && styles.segmentTextActive,
                 ]}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
               >
-                Teaching
+                My Teaching
               </Text>
             </Pressable>
             <Pressable
@@ -477,7 +636,7 @@ const PortfolioScreen = () => {
             >
               <Ionicons
                 name="people-outline"
-                size={18}
+                size={15}
                 color={tab === "psq" ? colors.primary : colors.textMuted}
               />
               <Text
@@ -486,6 +645,8 @@ const PortfolioScreen = () => {
                   tab === "psq" && styles.segmentTextActive,
                 ]}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
               >
                 My PSQ
               </Text>
@@ -499,7 +660,7 @@ const PortfolioScreen = () => {
             >
               <Ionicons
                 name="chatbubble-ellipses-outline"
-                size={18}
+                size={15}
                 color={tab === "msf" ? colors.primary : colors.textMuted}
               />
               <Text
@@ -508,6 +669,8 @@ const PortfolioScreen = () => {
                   tab === "msf" && styles.segmentTextActive,
                 ]}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
               >
                 My MSF
               </Text>
@@ -521,7 +684,7 @@ const PortfolioScreen = () => {
             >
               <Ionicons
                 name="clipboard-outline"
-                size={18}
+                size={15}
                 color={tab === "qia" ? colors.primary : colors.textMuted}
               />
               <Text
@@ -530,8 +693,10 @@ const PortfolioScreen = () => {
                   tab === "qia" && styles.segmentTextActive,
                 ]}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
               >
-                QIA
+                My QIA
               </Text>
             </Pressable>
           </View>
@@ -829,17 +994,17 @@ const PortfolioScreen = () => {
                   <Ionicons name="checkmark" size={18} color={colors.primary} />
                 </View>
                 <View style={styles.bannerCopy}>
-                  <Text style={styles.bannerTitle}>Quality Improvement Activity</Text>
+                  <Text style={styles.bannerTitle}>How a two-cycle QIA (PDSA) works</Text>
                   <Text style={styles.bannerBody}>
-                    Measure a local process, try one change, measure again, then export an appraisal report. No patient identifiers.
+                    For doctors, nurses, pharmacists, AHPs &amp; students: pick a clinical preset (VTE, discharge, prescribing, safety-netting) or Umbil template, log anonymised baseline cases, try one change, re-measure, and export a PDF with a QI run chart.
                   </Text>
                 </View>
               </View>
               {qiaProjects.length === 0 ? (
                 <View style={styles.emptyCard}>
                   <Text style={styles.emptyTitle}>No QIA projects yet</Text>
-                  <Text style={styles.emptyText}>Start with the featured Referral Writer template, or describe your own problem.</Text>
-                  <Pressable style={styles.outlineBtn} onPress={() => setQiaCreateOpen(true)}>
+                  <Text style={styles.emptyText}>Start from a clinical preset, an Umbil workflow template, or describe your own local problem.</Text>
+                  <Pressable style={styles.outlineBtn} onPress={openQiaModal}>
                     <Text style={styles.outlineBtnText}>Start New QIA</Text>
                   </Pressable>
                 </View>
@@ -856,7 +1021,7 @@ const PortfolioScreen = () => {
                       <View style={styles.cycleBody}>
                         <Text style={styles.cardTitle}>{project.title}</Text>
                         <Text style={styles.meta}>
-                          {formatHubDate(project.created_at)} · {QIA_STATUS_LABELS[project.status]}
+                          {formatHubDate(project.created_at)} · {QIA_STATUS_LABELS[project.status]} · {QIA_METRIC_LABELS[project.metric_config.type]} · Step {project.current_step || 1}/7
                         </Text>
                       </View>
                     </Pressable>
@@ -902,77 +1067,217 @@ const PortfolioScreen = () => {
         visible={qiaCreateOpen}
         transparent
         animationType="fade"
-        onRequestClose={() => setQiaCreateOpen(false)}
+        onRequestClose={requestCloseQiaModal}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setQiaCreateOpen(false)}>
-          <Pressable style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Start New QIA</Text>
-            <Text style={styles.meta}>
-              A QIA measures something now, tries one change, then measures again for appraisal.
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <Pressable style={styles.modalDismissOverlay} onPress={requestCloseQiaModal} />
+          <View style={[styles.modalCard, { maxHeight: "88%" }]}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <Text style={[styles.modalTitle, { marginBottom: 0 }]}>Start New QIA</Text>
+              <Pressable onPress={requestCloseQiaModal} hitSlop={8} accessibilityLabel="Close modal">
+                <Ionicons name="close" size={22} color={colors.textMuted} />
+              </Pressable>
+            </View>
+            <Text style={[styles.meta, { marginBottom: 10 }]}>
+              Pick a ready-made clinical QI preset, an Umbil workflow template, or draft your own.
             </Text>
-            {QIA_TEMPLATES.map((template) => (
+
+            <View style={[styles.segment, { marginBottom: 10 }]}>
               <Pressable
-                key={template.key}
-                onPress={() => setQiaTemplate(template)}
-                style={[styles.chip, qiaTemplate.key === template.key && styles.chipActive, { marginTop: 8 }]}
+                onPress={() => {
+                  setQiaModalTab("umbil");
+                  setQiaTemplate(QIA_TEMPLATES[0]);
+                  setQiaSampleSize(QIA_TEMPLATES[0].targetSampleSize);
+                }}
+                style={[styles.segmentBtn, qiaModalTab === "umbil" && styles.segmentBtnActive]}
               >
-                <Text style={[styles.chipText, qiaTemplate.key === template.key && styles.chipTextActive]}>
-                  {template.featured ? "Featured · " : ""}
-                  {template.title}
+                <Text
+                  style={[styles.segmentText, qiaModalTab === "umbil" && styles.segmentTextActive]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  Umbil Templates
                 </Text>
               </Pressable>
-            ))}
-            {qiaTemplate.key === "custom" ? (
-              <>
-                <Text style={styles.label}>Project title</Text>
-                <TextInput
-                  style={styles.input}
-                  value={qiaTitle}
-                  onChangeText={setQiaTitle}
-                  placeholder="Custom QIA"
-                  placeholderTextColor={colors.textMuted}
-                />
-                <Text style={styles.label}>Describe the problem in 1–2 sentences</Text>
-                <TextInput
-                  style={styles.input}
-                  value={qiaProblem}
-                  onChangeText={setQiaProblem}
-                  placeholder="e.g. Referral letters take too long"
-                  placeholderTextColor={colors.textMuted}
-                />
-                <Text style={styles.label}>SMART aim (optional, editable later)</Text>
-                <TextInput
-                  style={styles.input}
-                  value={qiaAim}
-                  onChangeText={setQiaAim}
-                  placeholder="What will you measure, by how much, and by when?"
-                  placeholderTextColor={colors.textMuted}
-                />
-              </>
-            ) : (
-              <>
-                <Text style={[styles.meta, { marginTop: 8 }]}>{qiaTemplate.summary}</Text>
-                {qiaTemplate.key === "referral_writer" ? (
-                  <Text style={[styles.meta, { marginTop: 8 }]}>
-                    QIA is free. Referral Writer is limited on the free plan. Start the 7-day Umbil Pro trial if you need enough drafts for Cycle 2.
-                  </Text>
-                ) : null}
-              </>
-            )}
+              <Pressable
+                onPress={() => {
+                  setQiaModalTab("presets");
+                  setQiaTemplate(QIA_TEMPLATES[2]);
+                }}
+                style={[styles.segmentBtn, qiaModalTab === "presets" && styles.segmentBtnActive]}
+              >
+                <Text
+                  style={[styles.segmentText, qiaModalTab === "presets" && styles.segmentTextActive]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  Presets &amp; Custom
+                </Text>
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {qiaModalTab === "umbil" ? (
+                <>
+                  {QIA_TEMPLATES.filter((t) => t.key !== "custom").map((template) => (
+                    <Pressable
+                      key={template.key}
+                      onPress={() => {
+                        setQiaTemplate(template);
+                        setQiaSampleSize(template.targetSampleSize);
+                      }}
+                      style={[
+                        styles.chip,
+                        qiaTemplate.key === template.key && styles.chipActive,
+                        { marginBottom: 8 },
+                      ]}
+                    >
+                      <Text style={[styles.chipText, qiaTemplate.key === template.key && styles.chipTextActive]}>
+                        {template.featured ? "Featured · " : ""}
+                        {template.title}
+                      </Text>
+                      <Text style={[styles.meta, { marginTop: 4 }]}>{template.summary}</Text>
+                    </Pressable>
+                  ))}
+                  <Text style={styles.label}>Target cases per cycle</Text>
+                  <TextInput
+                    style={styles.input}
+                    keyboardType="number-pad"
+                    value={String(qiaSampleSize)}
+                    onChangeText={(v) => setQiaSampleSize(Number(v) || 10)}
+                  />
+                  {qiaTemplate.key === "referral_writer" ? (
+                    <Text style={styles.hint}>
+                      QIA is free. Referral Writer is limited on the free plan. Start the 7-day Umbil Pro trial if you need enough drafts for Cycle 2.
+                    </Text>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <Text style={styles.label}>Quick clinical QI presets (tap to pre-fill)</Text>
+                  {QIA_CUSTOM_PRESETS.map((preset) => (
+                    <Pressable
+                      key={preset.id}
+                      onPress={() => applyQiaPreset(preset)}
+                      style={[
+                        styles.chip,
+                        qiaPresetId === preset.id && styles.chipActive,
+                        { marginBottom: 6 },
+                      ]}
+                    >
+                      <Text style={[styles.chipText, qiaPresetId === preset.id && styles.chipTextActive]}>
+                        {preset.title}
+                      </Text>
+                      <Text style={[styles.meta, { fontSize: 11, marginTop: 2 }]}>
+                        {preset.audience} · {QIA_METRIC_LABELS[preset.metricConfig.type]}
+                      </Text>
+                    </Pressable>
+                  ))}
+
+                  <Text style={[styles.label, { marginTop: 10 }]}>Project title</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={qiaTitle}
+                    onChangeText={setQiaTitle}
+                    placeholder="e.g. Improving VTE Assessment Compliance on AMU"
+                    placeholderTextColor={colors.textMuted}
+                  />
+
+                  <Text style={styles.label}>Describe the local problem in 1–2 sentences *</Text>
+                  <TextInput
+                    style={[styles.input, { minHeight: 68, textAlignVertical: "top" }]}
+                    multiline
+                    value={qiaProblem}
+                    onChangeText={setQiaProblem}
+                    placeholder="e.g. Patients admitted overnight often miss VTE risk assessment within 24h."
+                    placeholderTextColor={colors.textMuted}
+                  />
+
+                  <Pressable
+                    style={[styles.outlineBtn, { alignSelf: "stretch", alignItems: "center", marginBottom: 10 }]}
+                    onPress={() => void draftQiaWithAi()}
+                    disabled={qiaAiBusy}
+                  >
+                    <Text style={styles.outlineBtnText}>
+                      {qiaAiBusy ? "Drafting your aim & measure…" : "✨ AI-guided draft (aim + measure)"}
+                    </Text>
+                  </Pressable>
+
+                  <Text style={styles.label}>Metric type</Text>
+                  <View style={styles.row}>
+                    {QIA_METRIC_TYPES.map((type) => (
+                      <Pressable
+                        key={type}
+                        onPress={() => {
+                          setQiaMetricType(type);
+                          setQiaUnit(defaultUnitForMetric(type));
+                          setQiaLowerIsBetter(type === "duration" || type === "count");
+                          setQiaPrimaryLabel(
+                            type === "duration"
+                              ? "Time per case"
+                              : type === "compliance"
+                                ? "Standard met (Yes/No)"
+                                : type === "score"
+                                  ? "Quality score (1-5)"
+                                  : "Events per case"
+                          );
+                        }}
+                        style={[styles.chip, qiaMetricType === type && styles.chipActive]}
+                      >
+                        <Text style={[styles.chipText, qiaMetricType === type && styles.chipTextActive, { fontSize: 12 }]}>
+                          {QIA_METRIC_LABELS[type]}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+
+                  <Text style={styles.label}>Measure label</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={qiaPrimaryLabel}
+                    onChangeText={setQiaPrimaryLabel}
+                    placeholder="e.g. VTE assessment completed within 24h"
+                    placeholderTextColor={colors.textMuted}
+                  />
+
+                  <Text style={styles.label}>Target cases per cycle</Text>
+                  <TextInput
+                    style={styles.input}
+                    keyboardType="number-pad"
+                    value={String(qiaSampleSize)}
+                    onChangeText={(v) => setQiaSampleSize(Number(v) || 10)}
+                  />
+
+                  <Text style={styles.label}>SMART aim (editable)</Text>
+                  <TextInput
+                    style={[styles.input, { minHeight: 68, textAlignVertical: "top" }]}
+                    multiline
+                    value={qiaAim}
+                    onChangeText={setQiaAim}
+                    placeholder="What will you measure, by how much, and by when?"
+                    placeholderTextColor={colors.textMuted}
+                  />
+                </>
+              )}
+            </ScrollView>
+
             <View style={styles.modalActions}>
-              <Pressable style={styles.modalCancel} onPress={() => setQiaCreateOpen(false)}>
+              <Pressable style={styles.modalCancel} onPress={requestCloseQiaModal}>
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </Pressable>
               <Pressable
-                style={[styles.primaryBtn, creating && styles.disabled]}
+                style={[styles.primaryBtn, creating && styles.disabled, { marginBottom: 0 }]}
                 onPress={() => void startQia()}
                 disabled={creating}
               >
                 <Text style={styles.primaryBtnText}>{creating ? "Creating…" : "Create QIA"}</Text>
               </Pressable>
             </View>
-          </Pressable>
-        </Pressable>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal
@@ -1152,9 +1457,9 @@ const makeStyles = (colors: ColorPalette) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: 6,
+      gap: 4,
       paddingVertical: 10,
-      paddingHorizontal: 6,
+      paddingHorizontal: 4,
       borderRadius: radii.sm,
     },
     segmentBtnActive: {
@@ -1163,7 +1468,7 @@ const makeStyles = (colors: ColorPalette) =>
     segmentText: {
       fontFamily: fonts.bold,
       color: colors.textMuted,
-      fontSize: 14,
+      fontSize: 12,
     },
     segmentTextActive: { color: colors.primary },
     content: { padding: spacing.md },
@@ -1466,7 +1771,10 @@ const makeStyles = (colors: ColorPalette) =>
       flex: 1,
       backgroundColor: "rgba(0,0,0,0.5)",
       justifyContent: "center",
-      padding: spacing.lg,
+      padding: spacing.md,
+    },
+    modalDismissOverlay: {
+      ...StyleSheet.absoluteFillObject,
     },
     modalCard: {
       backgroundColor: colors.surface,

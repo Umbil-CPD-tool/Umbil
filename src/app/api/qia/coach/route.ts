@@ -55,7 +55,14 @@ const coachJsonSchema = z.object({
   smartAim: z.string().optional(),
   measurableOutcomes: z.string().optional(),
   dataCollectionSchema: z.string().optional(),
+  metricType: z.enum(["duration", "compliance", "score", "count"]).optional(),
+  primaryLabel: z.string().optional(),
+  unit: z.string().optional(),
+  lowerIsBetter: z.boolean().optional(),
+  secondaryLabel: z.string().optional(),
+  suggestedIntervention: z.string().optional(),
   critique: z.string().optional(),
+  suggestedRewrite: z.string().optional(),
   summary: z.string().optional(),
   questions: z.array(z.string()).optional(),
   polished: z.string().optional(),
@@ -151,7 +158,7 @@ export async function POST(req: NextRequest) {
       return { fallback: true, ...fallbackDraftPlan(problem) };
     }
     if (input.mode === "refine_aim") {
-      return { fallback: true, critique: fallbackRefineAim(smartAim) };
+      return { fallback: true, ...fallbackRefineAim(smartAim) };
     }
     if (input.mode === "data_summary") {
       return {
@@ -180,12 +187,12 @@ export async function POST(req: NextRequest) {
   const prompts: Record<typeof input.mode, { system: string; user: string }> = {
     draft_plan: {
       system:
-        "You help UK clinicians draft a Quality Improvement Activity. Return JSON only: {\"smartAim\":\"...\",\"measurableOutcomes\":\"...\",\"dataCollectionSchema\":\"...\"}. The aim must be SMART. Do not invent patient identifiers. Keep each field under 800 characters.",
+        'You help UK doctors, nurses, pharmacists, AHPs, and healthcare students draft a Quality Improvement Activity (QIA). Return JSON only: {"smartAim":"...","metricType":"compliance|duration|score|count","primaryLabel":"short measure label under 60 chars","unit":"%|minutes|score|count","lowerIsBetter":false,"secondaryLabel":"optional 1-5 balancing measure","measurableOutcomes":"...","dataCollectionSchema":"...","suggestedIntervention":"one practical PDSA change"}. Pick compliance for yes/no audits (e.g. VTE, sepsis, safety-netting), duration for time tasks, score for 1-5 quality ratings, count for event counts. Keep each field concise and free of patient identifiers.',
       user: `Role: ${roleLabel || "clinician"}\nProblem: ${problem}`,
     },
     refine_aim: {
       system:
-        "You critique a QIA SMART aim. Return JSON only: {\"critique\":\"...\"}. Point out vague wording and suggest a measurable rewrite. Do not lock the clinician into your wording.",
+        'You critique a QIA SMART aim for UK healthcare staff/students. Return JSON only: {"critique":"concise 2-sentence critique","suggestedRewrite":"one clean SMART aim rewrite including measure, numeric target, sample size, and timeframe"}.',
       user: `Title: ${title}\nAim: ${smartAim}\nMetric type: ${input.metricType || "duration"}`,
     },
     data_summary: {
@@ -246,23 +253,45 @@ export async function POST(req: NextRequest) {
     }
 
     if (input.mode === "draft_plan") {
+      const fb = fallbackDraftPlan(problem);
+      const metricType = json.metricType ?? fb.metricType;
+      const defaultUnit =
+        metricType === "duration"
+          ? "minutes"
+          : metricType === "compliance"
+            ? "%"
+            : metricType === "score"
+              ? "score"
+              : "count";
       return NextResponse.json(
         {
           fallback: false,
-          smartAim: String(json.smartAim || fallbackDraftPlan(problem).smartAim),
-          measurableOutcomes: String(
-            json.measurableOutcomes || fallbackDraftPlan(problem).measurableOutcomes
-          ),
-          dataCollectionSchema: String(
-            json.dataCollectionSchema || fallbackDraftPlan(problem).dataCollectionSchema
-          ),
+          smartAim: String(json.smartAim || fb.smartAim),
+          metricType,
+          primaryLabel: String(json.primaryLabel || fb.primaryLabel).slice(0, 80),
+          unit: String(json.unit || defaultUnit).slice(0, 40),
+          lowerIsBetter:
+            typeof json.lowerIsBetter === "boolean"
+              ? json.lowerIsBetter
+              : metricType === "duration" || metricType === "count",
+          secondaryLabel: String(json.secondaryLabel || fb.secondaryLabel).slice(0, 80),
+          measurableOutcomes: String(json.measurableOutcomes || fb.measurableOutcomes),
+          dataCollectionSchema: String(json.dataCollectionSchema || fb.dataCollectionSchema),
+          suggestedIntervention: String(
+            json.suggestedIntervention || fb.suggestedIntervention
+          ).slice(0, 400),
         },
         { headers: CORS_HEADERS }
       );
     }
     if (input.mode === "refine_aim") {
+      const fb = fallbackRefineAim(smartAim);
       return NextResponse.json(
-        { fallback: false, critique: String(json.critique || fallbackRefineAim(smartAim)) },
+        {
+          fallback: false,
+          critique: String(json.critique || fb.critique),
+          suggestedRewrite: String(json.suggestedRewrite || fb.suggestedRewrite),
+        },
         { headers: CORS_HEADERS }
       );
     }

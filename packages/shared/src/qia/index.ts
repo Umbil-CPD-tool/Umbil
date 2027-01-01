@@ -9,5 +9,6 @@ export * from "./aiFallback";
 export * from "./normalize";
 export * from "./report";
 export * from "./guides";
+export * from "./presets";
 export * from "./identifiers";
 export * from "./entryValidation";

@@ -49,6 +49,8 @@ export type QiaMetricConfig = {
   unit: string;
   secondaryLabel?: string;
   categoryLabel?: string;
+  categoryQuickChips?: string[];
+  suggestedIntervention?: string;
   lowerIsBetter: boolean;
   measurableOutcomes?: string;
   dataCollectionSchema?: string;

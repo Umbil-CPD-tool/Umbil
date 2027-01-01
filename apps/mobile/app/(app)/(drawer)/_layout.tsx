@@ -38,6 +38,7 @@ export default function DrawerLayout() {
       <Drawer.Screen name="chat" />
       <Drawer.Screen name="cpd" />
       <Drawer.Screen name="portfolio" />
+      <Drawer.Screen name="mess-room" />
       <Drawer.Screen name="account" />
     </Drawer>
   );

@@ -22,6 +22,8 @@ export const metricConfigSchema = z.object({
   unit: clipped(40).min(1),
   secondaryLabel: clipped(80).optional(),
   categoryLabel: clipped(80).optional(),
+  categoryQuickChips: z.array(clipped(40).min(1)).max(8).optional(),
+  suggestedIntervention: clipped(400).optional(),
   lowerIsBetter: z.boolean(),
   measurableOutcomes: clipped(MAX_QIA_TEXT).optional(),
   dataCollectionSchema: clipped(MAX_QIA_TEXT).optional(),

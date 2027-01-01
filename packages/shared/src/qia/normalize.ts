@@ -37,6 +37,14 @@ export const normalizeMetricConfig = (value: unknown): QiaMetricConfig => {
       typeof row.secondaryLabel === "string" ? row.secondaryLabel : undefined,
     categoryLabel:
       typeof row.categoryLabel === "string" ? row.categoryLabel : undefined,
+    categoryQuickChips: Array.isArray(row.categoryQuickChips)
+      ? row.categoryQuickChips
+          .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+          .map((item) => item.trim().slice(0, 40))
+          .slice(0, 8)
+      : undefined,
+    suggestedIntervention:
+      typeof row.suggestedIntervention === "string" ? row.suggestedIntervention : undefined,
     lowerIsBetter:
       typeof row.lowerIsBetter === "boolean"
         ? row.lowerIsBetter
