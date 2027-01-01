@@ -90,6 +90,9 @@ export default async function ResearchPage() {
               <a href={`mailto:${RESEARCH_CONTACT_EMAIL}`} className="btn btn--primary">
                 Email {RESEARCH_CONTACT_EMAIL}
               </a>
+              <Link href="/mess-room" className="btn btn--outline">
+                Find collaborators in the Mess Room →
+              </Link>
               <ResearchShare />
             </div>
           </div>
