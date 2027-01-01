@@ -10,6 +10,7 @@ import {
   type GrowthFunnel,
   type LifetimeTotals,
 } from "./types";
+import { loadQiaImpactSummary } from "./qiaImpact";
 
 const EMPTY_ASK_MODES: EngagementAskModeRow[] = [
   {
@@ -83,13 +84,14 @@ const loadActivationFunnel = async (): Promise<ActivationFunnelReport | null> =>
 };
 
 export const fetchEngagementPayload = async (): Promise<EngagementPayload> => {
-  const [engagement, growth, lifetime, askModes, conversion, activation] = await Promise.all([
+  const [engagement, growth, lifetime, askModes, conversion, activation, qiaImpact] = await Promise.all([
     supabaseService.rpc("analytics_engagement_payload"),
     supabaseService.rpc("analytics_growth_funnel"),
     supabaseService.rpc("analytics_lifetime_totals"),
     supabaseService.rpc("analytics_ask_mode_stats"),
     loadConversionFunnel(),
     loadActivationFunnel(),
+    loadQiaImpactSummary(),
   ]);
 
   if (engagement.error || !engagement.data) {
@@ -104,7 +106,7 @@ export const fetchEngagementPayload = async (): Promise<EngagementPayload> => {
 
   const payload = engagement.data as Omit<
     EngagementPayload,
-    "growth" | "lifetime" | "ask_modes" | "ask_mode_weekly" | "ask_modes_ready"
+    "growth" | "lifetime" | "ask_modes" | "ask_mode_weekly" | "ask_modes_ready" | "qia_impact"
   >;
   const funnel = growth.data as GrowthFunnel;
   const totals = lifetime.data as LifetimeTotals;
@@ -142,5 +144,6 @@ export const fetchEngagementPayload = async (): Promise<EngagementPayload> => {
     },
     conversion,
     activation,
+    qia_impact: qiaImpact,
   };
 };

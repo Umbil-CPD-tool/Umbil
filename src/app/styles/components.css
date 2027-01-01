@@ -12,6 +12,12 @@
   cursor: pointer; transition: background-color 0.2s, color 0.2s, border-color 0.2s;
   font-size: 1rem; line-height: 1.5; text-align: center; display: inline-block; white-space: nowrap;
 }
+.btn.inline-flex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
 .btn--primary { background-color: var(--umbil-brand-teal); color: var(--umbil-surface); border: 1px solid var(--umbil-brand-teal); }
 .btn--primary:hover { background-color: #1a92a5; border-color: #1a92a5; }
 .btn--outline {

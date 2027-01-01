@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <div className="container max-w-4xl mx-auto py-12 px-4">
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold mb-4">Privacy Policy</h1>
-          <p className="text-slate-500">Last updated: 11 December 2026</p>
+          <p className="text-slate-500">Last updated: 29 December 2026</p>
         </div>
 
         <div className="card mb-8">
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
               </p>
               <p>
                 By using Umbil, you agree to the collection and use of information in accordance with this policy. 
-                Our services are designed for UK-based healthcare professionals.
+                Our services are designed for UK healthcare professionals, trainees, and medical students.
               </p>
             </section>
 
@@ -47,7 +47,7 @@ export default function PrivacyPage() {
                   <strong>Do not upload real patient names, NHS numbers, or identifiable data.</strong>
                 </li>
                 <li>
-                  Some AI steps pass text through automated checks that remove emails, phone numbers, and long number runs. Those checks do not catch every name or identifier. Do not rely on them.
+                  Automated pre-processing helps strip common personal identifiers before AI processing as an additional safeguard. Because automated filters cannot catch every identifier, clinicians remain responsible for ensuring no patient-identifiable information is entered.
                 </li>
                 <li>
                   <strong>User Responsibility:</strong> You are responsible for ensuring that any content you input into Umbil is appropriately anonymised and does not contain patient-identifiable information.
@@ -63,7 +63,7 @@ export default function PrivacyPage() {
                   <strong>Account Information:</strong> When you sign up, we collect your email address and authentication credentials (managed securely via Supabase), plus the professional details you choose to add — name, role/grade (which may include specialty), UK nation, and workplace setting.
                 </li>
                 <li>
-                  <strong>Appraisal Tools (PSQ, MSF & Teaching Feedback):</strong> The app collects patient survey data for the Patient Satisfaction Questionnaire (PSQ), doctor or staff survey data for the Multi-Source Feedback (MSF), and learner survey data for Teaching Feedback. <strong>All of this data is strictly anonymized.</strong> To prevent the identification of individual patients, colleagues or learners, the only personal information tracked and stored alongside an individual survey submission is the specific date the survey was entered. No identifiable patient or learner details are recorded.
+                  <strong>Appraisal Tools (PSQ, MSF, Teaching Feedback & QIA):</strong> The app collects patient survey data for the Patient Satisfaction Questionnaire (PSQ), doctor or staff survey data for the Multi-Source Feedback (MSF), and learner survey data for Teaching Feedback. Quality Improvement Activity (QIA) projects store the clinician&apos;s own aim, anonymised case measures, intervention notes, and reflection. Responses are stored without respondent names, emails, or IP addresses. The submission time is recorded with the anonymised response. No identifiable patient, colleague, or learner details are recorded. If you opt in on an Umbil-related QIA, we store only anonymised aggregate metrics (role, sample size, means, percentage change, and template type). You can revoke that sharing at any time.
                 </li>
                 <li>
                   <strong>Usage Data:</strong> We store the reflections, PDP goals, and clinical questions you generate to build your personal learning portfolio. 
@@ -83,7 +83,7 @@ export default function PrivacyPage() {
                 <li>Provide and maintain the Umbil service.</li>
                 <li>Generate AI-driven reflections, clinical summaries, and Appraisal reports requested by you.</li>
                 <li>Maintain your persistent CPD (Continuing Professional Development) logs.</li>
-                <li>Improve our algorithms and user experience.</li>
+                <li>Improve product usability, prompts, and workflows using aggregate, non-identifiable usage metrics.</li>
                 <li>
                   Personalise clinical answers to your role/grade, nation, and setting (for example, primary-care pathways for GPs, more specialist depth for specialty registrars, SIGN-aware answers in Scotland).
                 </li>
@@ -91,8 +91,17 @@ export default function PrivacyPage() {
                   Understand, in aggregate and without naming you, how different clinician groups use Umbil. We do not sell this data. If we ever share de-identified summaries with the NHS or a public body, we will update this policy first.
                 </li>
                 <li>
-                  <strong>AI Processing:</strong> Text you submit may be sent to OpenAI or Together to generate the answer, letter, or summary you asked for. We do not use your inputs to train Umbil&apos;s own models. Provider retention follows that provider&apos;s terms. Deleting your Umbil account does not delete a copy already sent to a provider.
+                  <strong>AI Processing:</strong> Text you submit may be sent to OpenAI or Together through their commercial APIs to generate the answer, letter, or summary you asked for. Those API inputs are not used to train the providers&apos; models by default. We do not use your inputs to train Umbil&apos;s own models. Providers may retain data for a limited period for abuse monitoring and service operation, under their own terms. Deleting your Umbil account does not delete a copy already sent to a provider.
                 </li>
+              </ul>
+            </section>
+
+            <section>
+              <h2 className="text-xl font-semibold mb-3 text-teal-600">Lawful bases</h2>
+              <ul className="list-disc pl-5 space-y-2">
+                <li><strong>Contract:</strong> running your account, Ask and tools, CPD and appraisals, and Stripe billing.</li>
+                <li><strong>Legitimate interests:</strong> security monitoring, fraud prevention, rate limiting, and anonymised aggregate product analytics.</li>
+                <li><strong>Consent:</strong> optional Vercel Web Analytics cookies, and marketing or newsletter emails where you have opted in.</li>
               </ul>
             </section>
 
@@ -100,24 +109,27 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-xl font-semibold mb-3 text-teal-600">5. Security & Storage</h2>
               <p className="mb-2">
-                Traffic to Umbil is encrypted in transit (HTTPS). The database is encrypted at rest by our host. We do not add a separate encryption layer on each column.
+                All traffic is encrypted in transit (HTTPS/TLS). Data is encrypted at rest within our UK database infrastructure.
               </p>
               <ul className="list-disc pl-5 space-y-2">
                 <li>
-                  <strong>Supabase:</strong> Authentication and the database, in London (eu-west-2).
+                  <strong>Supabase:</strong> Authentication and the database, in London, UK.
                 </li>
                 <li>
                   <strong>Vercel:</strong> Application hosting and web analytics.
                 </li>
                 <li>
-                  <strong>OpenAI and Together:</strong> AI answers, document tools, and dictation.
+                  <strong>OpenAI and Together:</strong> AI answers, document tools, and dictation, through commercial APIs.
                 </li>
                 <li>
                   <strong>Stripe:</strong> Subscription billing. <strong>Resend:</strong> Transactional email.
                 </li>
               </ul>
               <p className="mt-2">
-                A current summary of controls, and the certifications we do not yet hold, is on the <Link href="/trust" className="underline hover:text-teal-500">Trust Centre</Link>.
+                The production database is in London, UK. OpenAI, Together, Vercel, Stripe, and Resend may process data outside the UK, primarily in the United States. Where personal data is transferred internationally, we rely on appropriate safeguards, such as the UK International Data Transfer Addendum, Standard Contractual Clauses, or the UK-US data bridge where it applies.
+              </p>
+              <p className="mt-2">
+                A current summary of controls and governance is on the <Link href="/trust" className="underline hover:text-teal-500">Trust Centre</Link>.
               </p>
             </section>
 
@@ -139,7 +151,7 @@ export default function PrivacyPage() {
                 We retain your personal profile data, CPD logs, and anonymized appraisal cycles only for as long as your account remains active with us. This ensures your historical data is reliably available for your annual appraisals.
               </p>
               <p>
-                You may delete your account via the <strong>Settings</strong> page. That cancels any active Stripe subscription, then removes your profile and the chat, CPD, PDP, tool history, memories, and PSQ/MSF/Teaching Feedback records stored against it. A content report you submitted may be kept so we can review the issue. Deletion does not reach copies already sent to an AI provider.
+                You may delete your account via the <strong>Settings</strong> page. That cancels any active Stripe subscription, then removes your profile and the chat, CPD, PDP, tool history, memories, PSQ/MSF/Teaching Feedback, and QIA records stored against it. A content report you submitted may be kept so we can review the issue. Deletion does not reach copies already sent to an AI provider.
               </p>
             </section>
 
@@ -148,11 +160,12 @@ export default function PrivacyPage() {
               <h2 className="text-xl font-semibold mb-3 text-teal-600">8. Your Rights (UK GDPR)</h2>
               <p className="mb-2">Under the UK Data Protection Act 2018, you have robust rights regarding your information:</p>
               <ul className="list-disc pl-5 space-y-2">
-                <li><strong>Right of Access:</strong> Request a copy of all data we hold about you (you can export your CPD, PSQ and Teaching Feedback reports directly from the app).</li>
+                <li><strong>Right of Access:</strong> Request a copy of all data we hold about you (you can export your CPD, PSQ, MSF, and Teaching Feedback reports directly from the app).</li>
                 <li><strong>Right to Rectification:</strong> Request correction of personal information you believe is inaccurate.</li>
-                <li><strong>Right to Erasure:</strong> Delete your account and completely erase your personal information.</li>
+                <li><strong>Right to Erasure:</strong> Delete your account and erase your personal information held by Umbil.</li>
                 <li><strong>Right to Restriction:</strong> Request that we restrict the processing of your personal data under certain conditions.</li>
                 <li><strong>Right to Portability:</strong> Export your learning logs and reflections in structured formats for your appraisal.</li>
+                <li><strong>Right to complain:</strong> You can complain to the Information Commissioner&apos;s Office at <a href="https://ico.org.uk" className="underline hover:text-teal-500">ico.org.uk</a>.</li>
               </ul>
             </section>
 
@@ -160,7 +173,7 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-xl font-semibold mb-3 text-teal-600">9. Contact Us</h2>
               <p>
-                If you have questions about this privacy policy, or you want to report a security issue, email <a href="mailto:support@umbil.co.uk" className="underline hover:text-teal-500">support@umbil.co.uk</a>. Security and governance credentials are listed on the <Link href="/trust" className="underline hover:text-teal-500">Trust Centre</Link>.
+                If you have questions about this privacy policy, or you want to report a security issue, email <a href="mailto:support@umbil.co.uk" className="underline hover:text-teal-500">support@umbil.co.uk</a>. Security and governance are summarised on the <Link href="/trust" className="underline hover:text-teal-500">Trust Centre</Link>.
               </p>
             </section>
 

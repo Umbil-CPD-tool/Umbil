@@ -9,7 +9,7 @@ export const WEB_PATHS = {
   captureLearning: "/capture-learning",
   pdp: "/pdp",
   psq: "/psq",
-  qia: "/qia",
+  qia: "/psq?tab=qia",
   psqAppraisals: "/psq-appraisals",
   msfAppraisals: "/msf-appraisals",
   profile: "/profile",
@@ -40,6 +40,7 @@ export const API_PATHS = {
   funnel: "/api/analytics/funnel",
   qiaCoach: "/api/qia/coach",
   qiaConsent: "/api/qia/consent",
+  qiaDelete: "/api/qia/delete",
 } as const;
 
 export const APP_SCHEME = "umbil";
