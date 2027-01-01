@@ -17,6 +17,7 @@ describe("engagement section order", () => {
       "revenue",
       "upgrade",
       "ads",
+      "qia-impact",
     ]);
   });
 });
